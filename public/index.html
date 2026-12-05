@@ -5,13 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>維基百科對戰</title>
 <meta name="description" content="多人即時對戰：自指定的起點條目出發，僅能點選條目內文中的連結，以最少步數或最短時間抵達終點條目者獲勝。">
-<meta property="og:title" content="維基百科對戰">
-<meta property="og:description" content="多人即時對戰：自指定的起點條目出發，僅能點選條目內文中的連結，以最少步數或最短時間抵達終點條目者獲勝。">
+<meta name="theme-color" content="#3366cc">
+<meta property="og:site_name" content="維基百科對戰">
+<meta property="og:title" content="維基百科對戰 · 多人即時條目競速">
+<meta property="og:description" content="多人即時對戰：自指定的起點條目出發，僅能點選條目內文中的連結，以最少步數或最短時間抵達終點條目者獲勝。A real-time race through Chinese Wikipedia links for 2–8 players.">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://wikibattle.pages.dev/">
 <meta property="og:image" content="https://wikibattle.pages.dev/cover.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="維基百科對戰：自起點條目出發，僅能點選內文連結，最先抵達終點條目者獲勝。">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4' fill='%23fff'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z' fill='%23202122'/%3E%3C/svg%3E">
 <link rel="preload" href="/globe.webp" as="image">
@@ -398,7 +402,7 @@ input.landed{animation:landed .9s ease-out}
         </div>
         <div class="opt">
           <h3>加入房間</h3>
-          <p>請輸入其他玩家提供的四碼房間代碼。</p>
+          <p>請輸入其他玩家提供的房間代碼，或直接開啟邀請連結。</p>
           <div class="row"><input class="big code" id="in-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="K7QX2M" aria-label="房間代碼"><button type="button" class="ghost" id="b-join">加入</button></div>
         </div>
       </div>

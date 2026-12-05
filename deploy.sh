@@ -8,7 +8,8 @@
 # before it are deleted, so the previous version stays available for a one-click rollback in the Cloudflare dashboard.
 set -e
 cd "$(dirname "$0")"
-W=/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler
+W=${WRANGLER:-/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler} # set WRANGLER to use another wrangler
+[ -x "$W" ] || [ -n "$WRANGLER" ] || W="npx wrangler"
 branch="${1:-dev}"
 if [ "$branch" = main ] && [ -n "$(git status --porcelain)" ]; then
   echo "正式部署前，請先以 git commit 提交所有變更："; git status --short; exit 1
