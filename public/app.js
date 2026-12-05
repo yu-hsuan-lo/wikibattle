@@ -214,9 +214,80 @@ function linkOf(a){
   let t;try{t=decodeURIComponent(raw).replace(/_/g,' ')}catch{return null}
   return NS.test(t)?null:t;
 }
+/* dark theme for article HTML. Inline colours are tagged once per page; only CSS under :root[data-theme=dark] reads the tags,
+   so switching theme needs no re-render. dkb: light or mid-tone background behind text, shown darkened (--dbg); dkl / dkd: background
+   kept (notheme, !important or already dark), its text goes dark / light; dkf: text too dark for the dark surface it sits on, replaced (--dfg). Empty swatches (legends) keep their
+   colour, .skin-invert is inverted by CSS instead, and .notheme keeps its light colours (both are Wikipedia's own markers). */
+const cx=document.createElement('canvas').getContext('2d'),memo=new Map();
+function rgb(v){   // any CSS colour → [r,g,b], or null when it is not a plain, mostly opaque colour
+  if(!v)return null;
+  if(memo.has(v))return memo.get(v);
+  let r=null;
+  if(!/var\(|gradient|url\(|^\s*(inherit|initial|unset|revert|currentcolor|none)\s*$/i.test(v)){
+    cx.fillStyle='#000001';cx.fillStyle=v;const s=cx.fillStyle;
+    if(s[0]==='#'){if(s!=='#000001')r=[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))}
+    else{const m=s.match(/[\d.]+/g);if(m&&m.length>3&&+m[3]>=.5)r=m.slice(0,3).map(Number)}
+  }
+  if(memo.size>4000)memo.clear();
+  memo.set(v,r);return r;
+}
+const lum=c=>c.reduce((a,v,i)=>(v/=255,a+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)),0);
+function hsl([r,g,b]){
+  r/=255;g/=255;b/=255;
+  const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;
+  const h=!d?0:M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;
+  return [h*60,d?d/(1-Math.abs(2*l-1)):0,l,d];
+}
+const hs=(h,s,l)=>`hsl(${Math.round(h)} ${Math.round(s*100)}% ${Math.round(l*100)}%)`;
+/* a light background's dark counterpart (same hue, toned down; near-greys take the site's blue-grey), and a dark text colour's light one */
+function dim(bg){const [h,s,l,d]=hsl(bg);return d<.06?hs(222,.3,.16+(1-l)*.35):hs(h,Math.min(s,.4),Math.min(.12+(1-l)*.3,.24))}
+function lift(fg){const [h,s,,d]=hsl(fg);return d<.1?'#e3e8f0':hs(h,Math.min(s,.9),.72)}
+function shade(root){
+  const kind=new Map();   // element with a background → the surface it gives in dark mode: 'l' light, 'd' dark
+  const surf=el=>{for(let e=el;e&&e!==root;e=e.parentElement)if(kind.has(e))return kind.get(e);return 'd'};
+  root.querySelectorAll('[style],[bgcolor],font[color]').forEach(el=>{
+    if(el.closest('.skin-invert,.skin-invert-image'))return;
+    const st=el.style,fixed=st.getPropertyPriority('color')==='important';
+    const bg=rgb(st.backgroundColor||el.getAttribute('bgcolor'));
+    if(bg&&el.textContent.trim()){
+      const y=lum(bg);
+      if(y>.18&&!el.closest('.notheme')&&!fixed&&st.getPropertyPriority('background-color')!=='important'){
+        st.setProperty('--dbg',dim(bg));el.classList.add('dkb');kind.set(el,'d');
+      }else{const k=y>.18?'l':'d';el.classList.add(k==='l'?'dkl':'dkd');kind.set(el,k)}
+    }
+    const fg=rgb(st.color||(el.tagName==='FONT'?el.getAttribute('color'):''));
+    if(fg&&!fixed&&lum(fg)<.25&&surf(el)==='d'){st.setProperty('--dfg',lift(fg));el.classList.add('dkf')}
+  });
+}
+/* second pass, once the HTML is in the page: colours that come from the article's own template styles (navboxes, table classes)
+   only show up as computed styles. The box is read with a dark colour scheme, so this site's own themed colours read as dark
+   backgrounds and light text and stay untagged; what is left are the templates' fixed colours. Text colours are tagged only where
+   they differ from the parent's, i.e. where they are set. Images keep the white backing the CSS gives them. ~10–30 ms per page. */
+function shadeLive(box){
+  box.style.colorScheme='dark';
+  const bgs=[],fgs=[],col=new Map();
+  for(const el of box.querySelectorAll('*')){
+    if(el.tagName==='IMG')continue;
+    const c=el.classList,cs=getComputedStyle(el),v=cs.backgroundColor,f=cs.color;
+    col.set(el,f);
+    if(v!=='rgba(0, 0, 0, 0)'&&!c.contains('dkb')&&!c.contains('dkl')&&!c.contains('dkd')){const bg=rgb(v);if(bg&&lum(bg)>.18)bgs.push([el,bg])}
+    if(f!==col.get(el.parentElement)&&!c.contains('dkf')){const fg=rgb(f);if(fg&&lum(fg)<.25)fgs.push([el,fg])}
+  }
+  box.style.colorScheme='';
+  const skip='.skin-invert,.skin-invert-image,.notheme';
+  for(const [el,bg] of bgs){
+    if(el.closest(skip)||!el.textContent.trim())continue;
+    el.style.setProperty('--dbg',dim(bg));el.classList.add('dkb');
+  }
+  for(const [el,fg] of fgs){
+    if(el.closest(skip)||el.closest('.dkb,.dkd,.dkl')?.classList.contains('dkl'))continue;
+    el.style.setProperty('--dfg',lift(fg));el.classList.add('dkf');
+  }
+}
 function render(html,box,ro){
   const doc=new DOMParser().parseFromString(html,'text/html');
   doc.querySelectorAll('script,iframe,object,embed,form,input,button,link,meta,noscript,.mw-editsection,.ambox,.mw-empty-elt').forEach(e=>e.remove());
+  shade(doc.body);
   doc.querySelectorAll('img,source').forEach(im=>{for(const k of ['src','srcset']){const v=im.getAttribute(k);if(v)im.setAttribute(k,v.replace(/(^|,\s*)\/\//g,'$1https://'))}});
   doc.querySelectorAll('*').forEach(el=>{for(const at of [...el.attributes])if(/^on/i.test(at.name))el.removeAttribute(at.name)});
   doc.querySelectorAll('a').forEach(a=>{
@@ -227,7 +298,9 @@ function render(html,box,ro){
     else if(t){a.dataset.go=t;a.setAttribute('role','link');a.tabIndex=0}
     else a.classList.add('off');
   });
-  (box||$('a-body')).replaceChildren(...doc.body.childNodes);
+  box=box||$('a-body');
+  box.replaceChildren(...doc.body.childNodes);
+  shadeLive(box);
 }
 async function go(title,o={}){
   if(G.over||G.loading)return false;

@@ -163,58 +163,70 @@ button:focus-visible,[role=link]:focus-visible,input:focus-visible{outline:3px s
 .st.end i{border-radius:2px;border:2px solid var(--ink);background:repeating-conic-gradient(#202122 0 25%,#fff 0 50%) 0 0/6px 6px}
 .lock{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px max(3vw,16px);background:var(--hot);color:#fff;font-weight:700}
 .wait2{opacity:.35;pointer-events:none}
-.paper{overflow-x:clip;width:min(1000px,calc(100% - 24px));margin:20px auto 64px;background:#fff;color:#202122;color-scheme:light;border:1px solid #d6d9de;border-radius:6px;padding:clamp(18px,4vw,44px)}
-#a-title{font:700 clamp(28px,4vw,40px)/1.15 "Noto Serif TC",serif;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #a2a9b1}
+/* article surfaces follow the theme; the --color-* / --background-color-* / --border-color-* names are Wikipedia's own tokens, used by template styles and inline styles in article HTML */
+.paper,.spy{--a-bg:light-dark(#fff,#16203a);--a-ink:light-dark(#202122,#e3e8f0);--a-mute:light-dark(#54595d,#a3afc2);--a-line:light-dark(#a2a9b1,#3e4d6d);--a-line2:light-dark(#c8ccd1,#2e3c5a);--a-soft:light-dark(#f8f9fa,#1c2742);--a-th:light-dark(#eaecf0,#253150);--a-edge:light-dark(#d6d9de,#2b3a57);--alink:light-dark(#3366cc,#8cb0ff);--a-hov:light-dark(#eaf0fb,rgb(140 176 255/.14));--color-base:var(--a-ink);--color-base--subtle:light-dark(#404244,#c6cedb);--color-subtle:var(--a-mute);--color-emphasized:light-dark(#101418,#f8f9fa);--color-progressive:var(--alink);--color-disabled:light-dark(#a2a9b1,#8d97ab);--color-error:light-dark(#bf3c2c,#fd7865);--background-color-base:var(--a-bg);--background-color-neutral:var(--a-th);--background-color-neutral-subtle:var(--a-soft);--background-color-interactive:var(--a-th);--border-color-base:var(--a-line);--border-color-muted:light-dark(#dadde3,#2b3a57);--border-color-subtle:var(--a-line2);--border-color-notice:light-dark(#72777d,#8a94a8)}
+.paper{overflow-x:clip;width:min(1000px,calc(100% - 24px));margin:20px auto 64px;background:var(--a-bg);color:var(--a-ink);border:1px solid var(--a-edge);border-radius:6px;padding:clamp(18px,4vw,44px)}
+#a-title{font:700 clamp(28px,4vw,40px)/1.15 "Noto Serif TC",serif;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--a-line)}
 .dim{opacity:.4;pointer-events:none;transition:opacity .2s}
-.spy{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(560px,100%);display:flex;flex-direction:column;background:#fff;color:#202122;color-scheme:light;border-left:1px solid #c8ccd1;box-shadow:-12px 0 30px -18px rgb(0 0 0/.5)}
+.spy{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(560px,100%);display:flex;flex-direction:column;background:var(--a-bg);color:var(--a-ink);border-left:1px solid var(--a-line2);box-shadow:-12px 0 30px -18px rgb(0 0 0/.5)}
 .spyh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:var(--band);color:#fff}
 .spyh small{display:block;font-size:13px;opacity:.85}
 .spyh b{display:block;font:700 20px/1.25 "Noto Serif TC",serif}
 .spyh .wb{flex:none}
-.spyp{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;background:#f1f4fa;border-bottom:1px solid #c8ccd1}
-.spyp button{flex:none;min-height:36px;padding:0 12px;border:1px solid #c8ccd1;border-radius:999px;background:#fff;color:#202122;font-size:14px}
+.spyp{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;background:var(--soft);border-bottom:1px solid var(--a-line2)}
+.spyp button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--a-line2);border-radius:999px;background:var(--a-bg);color:var(--a-ink);font-size:14px}
 .spyp button[aria-pressed=true]{background:#3366cc;border-color:#3366cc;color:#fff;font-weight:700}
 .spyb{flex:1;overflow:auto;padding:16px 20px 40px}
 .art{font-size:16px;line-height:1.75;overflow-wrap:break-word}
 .art::after{content:"";display:block;clear:both}
-.art a[data-go],.art a[data-hash],.art a.lk{color:#3366cc;text-decoration:none;border-radius:2px}
+.art a[data-go],.art a[data-hash],.art a.lk{color:var(--alink);text-decoration:none;border-radius:2px}
 .art a[data-go],.art a[data-hash]{cursor:pointer}
-.art a[data-go]:hover{text-decoration:underline;background:#eaf0fb}
+.art a[data-go]:hover{text-decoration:underline;background:var(--a-hov)}
 .art a.off{color:inherit;text-decoration:none;cursor:default}
-.art h2{font-size:26px;line-height:1.3;margin:1.4em 0 .5em;padding-bottom:4px;border-bottom:1px solid #a2a9b1}
+.art h2{font-size:26px;line-height:1.3;margin:1.4em 0 .5em;padding-bottom:4px;border-bottom:1px solid var(--a-line)}
 .art h3{font-size:19px;margin:1.2em 0 .3em}
 .art h4{font-size:17px;margin:1em 0 .2em}
 .art p{margin:.5em 0 .9em}
 .art ul{padding-left:1.6em}
 .art img{height:auto;vertical-align:middle}
-.art .infobox{float:right;clear:right;width:300px;max-width:100%;margin:0 0 16px 22px;padding:3px;border:1px solid #a2a9b1;background:#f8f9fa;font-size:14px;line-height:1.5;border-spacing:3px}
+.art .infobox{float:right;clear:right;width:300px;max-width:100%;margin:0 0 16px 22px;padding:3px;border:1px solid var(--a-line);background:var(--a-soft);font-size:14px;line-height:1.5;border-spacing:3px}
 .art .infobox th,.art .infobox td{vertical-align:top;text-align:left;padding:3px 5px}
 .art .infobox caption,.art .infobox-title,.art .infobox-above{font-weight:700;font-size:17px;text-align:center}
 .art figure{float:right;clear:right;width:min-content;max-width:100%;overflow:hidden;margin:4px 0 16px 22px;font-size:13.5px;line-height:1.45}
 .art figure.mw-halign-left{float:left;margin:4px 22px 16px 0}
 .art figure.mw-halign-center{float:none;margin:12px auto}
-.art figure[typeof~="mw:File/Thumb"],.art figure[typeof~="mw:File/Frame"]{border:1px solid #c8ccd1;background:#f8f9fa;padding:4px}
+.art figure[typeof~="mw:File/Thumb"],.art figure[typeof~="mw:File/Frame"]{border:1px solid var(--a-line2);background:var(--a-soft);padding:4px}
 .art figcaption{padding:4px 2px 0}
 .art ul.gallery{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:1em 0}
 .art .gallerybox,.art .gallerybox .thumb{width:auto!important}
 .art .gallerytext{font-size:13px}
 .art table{border-collapse:collapse}
-.art .wikitable{display:block;overflow-x:auto;max-width:100%;margin:1em 0;background:#f8f9fa;border:1px solid #a2a9b1;font-size:14.5px}
-.art .wikitable th,.art .wikitable td{border:1px solid #a2a9b1;padding:5px 8px}
-.art .wikitable th{background:#eaecf0}
-.art .hatnote{color:#54595d;padding-left:1.6em;margin-bottom:.6em;font-size:15px}
+.art .wikitable{display:block;overflow-x:auto;max-width:100%;margin:1em 0;background:var(--a-soft);border:1px solid var(--a-line);font-size:14.5px}
+.art .wikitable th,.art .wikitable td{border:1px solid var(--a-line);padding:5px 8px}
+.art .wikitable th{background:var(--a-th)}
+.art .hatnote{color:var(--a-mute);padding-left:1.6em;margin-bottom:.6em;font-size:15px}
 .art .references,.art .reflist{font-size:14px}
-.art .navbox{clear:both;width:100%;max-width:100%;overflow-x:auto;margin-top:1em;border:1px solid #a2a9b1;font-size:14px}
+.art .navbox{clear:both;width:100%;max-width:100%;overflow-x:auto;margin-top:1em;border:1px solid var(--a-line);font-size:14px}
 .art .navbox th,.art .navbox td{padding:2px 6px}
-.art .navbox-title{background:#ccf;text-align:center;font-weight:700}
-.art .navbox-group{background:#ddf;text-align:right;font-weight:700}
-.art .navbox-even{background:#f7f7f7}
+.art .navbox-title{background:light-dark(#ccf,#2c3768);text-align:center;font-weight:700}
+.art .navbox-group{background:light-dark(#ddf,#232d58);text-align:right;font-weight:700}
+.art .navbox-even{background:light-dark(#f7f7f7,#1a2440)}
 .art .hlist ul,.art .hlist ol,.art .hlist dl{display:inline;margin:0;padding:0}
 .art .hlist li,.art .hlist dd,.art .hlist dt{display:inline}
 .art .hlist li:not(:last-child)::after{content:" · ";font-weight:700}
 .art .plainlist ul{list-style:none;margin:0;padding:0}
 .art .navbar,.art .toc,.art .mw-collapsible-toggle{display:none}
-.art blockquote{margin:1em 2em;color:#333}
+.art blockquote{margin:1em 2em;color:light-dark(#333,#cfd6e2)}
+/* dark theme inside articles. render() tags inline colours once (see shade() in app.js): dkb = light background shown darkened (--dbg),
+   dkl / dkd = background kept, so the text goes dark / light, dkf = text colour too dark for a dark surface (--dfg).
+   color-scheme makes the light-dark() tokens above follow each surface, links and tables inside it included.
+   .skin-invert is Wikipedia's own "invert this in dark mode" marker (maths images, some diagrams and tables). */
+:root[data-theme=dark] .art .dkl{color-scheme:light;color:var(--a-ink);--alink:#14347a}
+:root[data-theme=dark] .art :is(.dkb,.dkd){color-scheme:dark;color:var(--a-ink);--alink:#8cb0ff}
+:root[data-theme=dark] .art .dkb{background-color:var(--dbg)!important}
+:root[data-theme=dark] .art .dkf{color:var(--dfg)!important}
+:root[data-theme=dark] .art :is(figure,.infobox,.gallerybox,.thumb) img{background:#fff}
+:root[data-theme=dark] .art :is(.skin-invert,.skin-invert-image img){color-scheme:light;color:var(--a-ink);background:transparent;filter:invert(1) hue-rotate(180deg)}
 .ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;overflow:auto;background:rgb(10 16 30/.6)}
 .dlg{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:clamp(20px,4vw,32px);border-radius:16px;background:var(--card);color:var(--ink)}
 .dlg.wide{width:min(820px,100%)}
