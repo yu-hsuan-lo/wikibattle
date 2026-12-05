@@ -4,7 +4,7 @@
 
 **立即遊玩：<https://wikibattle.pages.dev>**
 
-<img src="docs/images/battle-dark.jpg" alt="對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/battle-dark.jpg"><img src="docs/images/battle-light.jpg" alt="對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目"></picture>
 
 ## 玩法
 
@@ -34,8 +34,8 @@
 <table>
 <tr><th>房間大廳與聊天</th><th>打開對手正在看的頁面</th></tr>
 <tr>
-<td><img src="docs/images/lobby-light.jpg" alt="房間大廳：玩家名單、起點與終點、房間聊天"></td>
-<td><img src="docs/images/spectate-light.jpg" alt="觀戰面板：右側顯示對手目前所在的條目"></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/lobby-dark.jpg"><img src="docs/images/lobby-light.jpg" alt="房間大廳：玩家名單、起點與終點、房間聊天"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/spectate-dark.jpg"><img src="docs/images/spectate-light.jpg" alt="觀戰面板：右側顯示對手目前所在的條目"></picture></td>
 </tr>
 </table>
 

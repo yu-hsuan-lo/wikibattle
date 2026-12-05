@@ -17,7 +17,7 @@ public/          網站：index.html、app.js、theme.js（淺色／深色）、
 functions/       Pages Function：/api/room/<代碼> 的 WebSocket 轉接
 rooms/           房間伺服器（Worker + Durable Object）
 deploy.sh        部署腳本：蓋版本號、保留上一版正式部署以便回復
-docs/images/     README 的截圖（對戰畫面為深色，大廳與觀戰為淺色）
+docs/images/     README 的截圖（淺色、深色各一張，README 用 <picture> 依 GitHub 主題顯示）
 DEVELOPMENT.md   本文件
 ```
 
