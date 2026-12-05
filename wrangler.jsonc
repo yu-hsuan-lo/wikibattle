@@ -1,0 +1,7 @@
+{
+  // 網站本體（Cloudflare Pages）：public/ 是網頁，functions/ 是 /api/room/* 的轉接
+  "name": "wikibattle",
+  "pages_build_output_dir": "./public",
+  "compatibility_date": "2026-10-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room", "script_name": "wikibattle-rooms" }] }
+}
