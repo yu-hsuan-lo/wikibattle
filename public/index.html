@@ -100,6 +100,7 @@ button:focus-visible,[role=link]:focus-visible,input:focus-visible{outline:3px s
 .lh small{display:block;font-size:15px;opacity:.85}
 .lh h1{font-family:"Noto Sans TC",sans-serif;font-weight:700;letter-spacing:.14em}
 .lacts{display:flex;flex-wrap:wrap;gap:10px}
+.lcode{display:flex;align-items:center;gap:14px}
 .lhd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 12px}
 .lhd h2{margin:0;font-size:20px;line-height:1.2}
 .lhd span{color:var(--mute);font-size:14px;white-space:nowrap}
@@ -122,6 +123,8 @@ button:focus-visible,[role=link]:focus-visible,input:focus-visible{outline:3px s
 .rules ul{margin:0;padding-left:1.2em}
 .rules li{margin:6px 0}
 .hist ol{list-style:none;margin:0;padding:0}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 8px}
+.hh h2{margin:0}
 .hi{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding:8px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;border-radius:6px}
 .hi:hover{background:var(--soft)}
 .hi small{display:block;color:var(--mute);font-size:13px}
@@ -282,8 +285,8 @@ button:focus-visible,[role=link]:focus-visible,input:focus-visible{outline:3px s
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* cover: the puzzle globe beside the title */
 .hero{position:relative;display:flex;align-items:center;gap:clamp(16px,4vw,56px)}
-.theme-b{display:inline-grid;place-items:center;width:44px;padding:0}
-.theme-b svg{width:20px;height:20px}
+.theme-b,.ib{display:inline-grid;place-items:center;width:44px;padding:0}
+.theme-b svg,.ib svg{width:20px;height:20px}
 .theme-b .i-sun,:root[data-theme=light] .theme-b .i-moon{display:none}
 :root[data-theme=light] .theme-b .i-sun{display:block}
 .th-home{position:absolute;z-index:2;top:calc(12px - clamp(28px,4vw,52px));right:0}
@@ -466,7 +469,7 @@ input.landed{animation:landed .9s ease-out}
       </ul>
     </div>
     <div class="card hist">
-      <h2>近期戰績</h2>
+      <div class="hh"><h2>近期戰績</h2><button type="button" class="ghost sm" id="b-hclear" hidden>清除紀錄</button></div>
       <ol id="hist"></ol>
     </div>
   </div></section>
@@ -475,8 +478,8 @@ input.landed{animation:landed .9s ease-out}
 
 <main id="lobby" hidden>
   <header class="band top"><div class="wrap lh">
-    <div><small>房間代碼</small><h1 id="l-code"></h1></div>
-    <div class="lacts"><button type="button" class="wb" id="b-invite">複製邀請連結</button><button type="button" class="wb" id="b-leave">離開房間</button><button type="button" class="wb theme-b" title="切換淺色／深色" aria-label="切換淺色／深色"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div><small>房間代碼</small><div class="lcode"><h1 id="l-code"></h1><button type="button" class="wb ib" id="b-code" title="複製房間代碼" aria-label="複製房間代碼"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>
+    <div class="lacts"><button type="button" class="wb" id="b-invite">複製邀請連結</button><button type="button" class="wb" id="b-leave">離開房間</button></div>
   </div></header>
   <section class="band race"><div class="wrap card">
     <div class="lhd"><h2>玩家</h2><span id="l-count"></span></div>

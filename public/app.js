@@ -153,7 +153,8 @@ function randomize(){
   },f=>{setIn('in-s',f[0].disp,f[0].title);setIn('in-t',f[1].disp,f[1].title)},e=>msg('抽選失敗：'+e.message,true));
 }
 function drawHist(){
-  const h=store.get('hist',[]).slice(0,8);
+  const all=store.get('hist',[]),h=all.slice(0,8);
+  $('b-hclear').hidden=!all.length;
   $('hist').innerHTML=h.length?h.map((r,i)=>{
     const res=r.battle?(r.res==='win'?'您獲勝':r.res==='draw'?'平手':r.winner?'<b class="wn">'+esc(r.winner)+'</b> 獲勝':'您落敗'):r.won?esc(r.steps)+' 步・'+fmt(r.ms):'已放棄';
     const sub=esc(r.date)+(r.battle?'・對戰（'+esc(r.opp||'其他玩家')+'）・'+(MODE[r.mode]||'')+'・您 '+esc(r.steps)+' 步'+(r.won?'抵達':'未抵達'):'・練習')+(r.rules&&r.rules.noBack?'・禁用上一頁':'');
@@ -698,6 +699,7 @@ for(const k of ['s','t']){$('l-in-'+k).addEventListener('blur',()=>setTimeout(co
 $('l-mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)send({t:'opts',mode:b.dataset.m})});
 for(const id of ['l-back','l-find'])$(id).addEventListener('change',()=>send({t:'opts',rules:{noBack:$('l-back').checked,noFind:$('l-find').checked}}));
 $('b-ready').addEventListener('click',async()=>{const I=me();if(!I)return;if(!I.ready)await commitPick();send({t:'ready',v:!I.ready})});
+$('b-code').addEventListener('click',()=>copy(R?R.code:NET.code,'已複製房間代碼。'));
 $('b-invite').addEventListener('click',()=>{const c=R?R.code:NET.code;copy('誠摯邀請您參加維基百科對戰。\n房間代碼：'+c+'\n'+location.origin+'/?room='+c,'已複製邀請連結。')});
 $('b-leave').addEventListener('click',()=>leaveRoom(false));
 $('bo-again').addEventListener('click',()=>send({t:'again'}));
@@ -729,6 +731,14 @@ $('chat-in').addEventListener('keydown',e=>{
 });
 $('b-swap').addEventListener('click',()=>{const a=$('in-s'),b=$('in-t');[a.value,b.value]=[b.value,a.value];[a.dataset.t,b.dataset.t]=[b.dataset.t,a.dataset.t]});
 $('b-go').addEventListener('click',start);
+/* clearing the history takes two clicks, like removing a player: the first arms the button for 3 seconds */
+let hArm=0;
+$('b-hclear').addEventListener('click',()=>{
+  const b=$('b-hclear');
+  if(Date.now()-hArm<3000){hArm=0;b.textContent='清除紀錄';store.set('hist',[]);drawHist();toast('已清除近期戰績。');return}
+  hArm=Date.now();b.textContent='確定清除？';
+  setTimeout(()=>{if(hArm&&Date.now()-hArm>=3000){hArm=0;b.textContent='清除紀錄'}},3100);
+});
 $('hist').addEventListener('click',e=>{
   const b=e.target.closest('.hi');if(!b)return;const r=store.get('hist',[])[+b.dataset.i];if(!r)return;
   tab('s');setIn('in-s',r.q?r.q[0]:r.s,r.sT);setIn('in-t',r.q?r.q[1]:r.t,r.tT);
