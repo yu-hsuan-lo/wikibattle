@@ -4,7 +4,7 @@
 
 **立即遊玩：<https://wikibattle.pages.dev>**
 
-![對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目](docs/images/battle.jpg)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/battle-dark.jpg"><img src="docs/images/battle-light.jpg" alt="對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目"></picture>
 
 ## 玩法
 
@@ -31,8 +31,12 @@
 - **繁體中文**：條目一律以臺灣正體顯示，消歧義頁不能當作題目。
 - 可切換淺色／深色（預設跟隨系統，維基百科條目內容也會跟著換），支援手機版面與系統的「減少動態效果」設定。
 
-| 房間大廳與聊天 | 打開對手正在看的頁面 |
-| --- | --- |
-| ![房間大廳：玩家名單、起點與終點、房間聊天](docs/images/lobby.jpg) | ![觀戰面板：右側顯示對手目前所在的條目](docs/images/spectate.jpg) |
+<table>
+<tr><th>房間大廳與聊天</th><th>打開對手正在看的頁面</th></tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/lobby-dark.jpg"><img src="docs/images/lobby-light.jpg" alt="房間大廳：玩家名單、起點與終點、房間聊天"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/spectate-dark.jpg"><img src="docs/images/spectate-light.jpg" alt="觀戰面板：右側顯示對手目前所在的條目"></picture></td>
+</tr>
+</table>
 
 開發、部署與技術架構，請看 [DEVELOPMENT.md](DEVELOPMENT.md)。
