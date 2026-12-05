@@ -5,26 +5,37 @@
 從起點條目出發，只能點文章內文的連結，目標是抵達終點條目。分成兩種玩法：
 
 - **單人練習**：自己出題或隨機出題。
-- **即時對戰**：2 至 8 人在同一個房間比賽。
+- **即時對戰**：2 至 8 人在同一個房間比賽，房內可以聊天。
 
 ## 架構
 
 | 部分 | 位置 | 說明 |
 | --- | --- | --- |
-| 網頁 | `public/index.html` | 單一檔案。條目內容直接從瀏覽器呼叫 zh.wikipedia.org API 取得（CORS `origin=*`，`variant=zh-tw` 轉成繁體）。 |
+| 網頁 | `public/index.html`、`public/app.js` | HTML 與 CSS 在 index.html，程式全部在 app.js（整段包在一個區塊裡，不建立全域變數）。條目內容直接從瀏覽器呼叫 zh.wikipedia.org API 取得（CORS `origin=*`，`variant=zh-tw` 轉成繁體）。 |
+| 安全標頭 | `public/_headers` | CSP（只允許本站的 app.js 執行，不允許 inline script；條目內容只能從維基百科／維基媒體載入）、禁止被其他網站以 iframe 嵌入等。新增外部資源時要記得一併放行。 |
 | 轉接層 | `functions/api/room/[code].js` | Pages Function。把 `/api/room/<代碼>` 的 WebSocket 轉給房間伺服器。 |
 | 房間伺服器 | `rooms/src/room.js` | Worker `wikibattle-rooms`，裡面是 Durable Object `Room`，一個房間一個實例，使用 SQLite storage。`workers_dev` 關閉，不對外開網址。 |
+| 測試用房間伺服器 | 同上，`--env dev` | Worker `wikibattle-rooms-dev`。預覽部署（`./deploy.sh dev`、dev.wikibattle.pages.dev）一律接這一個，測試不會影響正式房間。設定在兩個 `wrangler.jsonc` 的 `env`。 |
 
 ## 對戰規則（程式裡的實作）
 
 - **人數**：一個房間最多 8 人（`MAX`）。房間滿了的時候，如果還在大廳，會把一位離線的玩家移出，讓新玩家進來。
-- **出題**：每局由一人選起點（role `s`）、另一人選終點（role `t`）。第一次湊滿 2 人時抽籤，也就是把玩家順序打亂（`order`）；房間人數掉到 1 人、之後又湊滿 2 人時，會重新抽一次。抽籤時伺服器記下時間 `drawAt`，抽完 5 秒內在房間裡的玩家都會看到「抽選出題者」動畫：兩個轉輪捲動玩家名字，分別停在指定起點與指定終點的人。之後每按一次「再來一局」，出題的人就沿著順序往後輪一位（`k`），這不是抽籤，所以沒有動畫。結算畫面會預告下一局由誰出題（`next`）。
+- **房間代碼**：新建的房間是 6 碼（排除易混淆的 I、L、O、0、1），不易被猜中。加入時接受 4 到 8 碼，舊的 4 碼房間仍可使用。
+- **房主**：建立房間的人是房主（名稱旁有「房主」標籤）。只有房主能變更勝負模式與規則（`opts`），以及移出玩家：大廳中移除離線玩家（`drop`），或在任何時候移出玩家（`kick`，按兩下確認）。被移出的分頁會記在 `banned`，不能再加入同一房間。房主離線超過 30 秒（`HOST_GRACE`）才交給最早加入且在線的玩家，避免網路短暫中斷就換人；交接由 alarm 觸發。比賽中有人離線卡住同步時，任何人都可以判定該玩家棄權（`drop`）。
+- **出題**：每局由一人選起點（role `s`）、另一人選終點（role `t`）。第一次湊滿 2 人時抽籤，也就是把玩家順序打亂（`order`）；房間人數掉到 1 人、之後又湊滿 2 人時，會重新抽一次。抽籤時伺服器記下時間 `drawAt`，抽完 5 秒內在房間裡的玩家都會看到「抽選出題者」動畫：兩個轉輪捲動玩家名字，分別停在指定起點與指定終點的人。之後每按一次「再來一局」，出題的人就沿著順序往後輪一位（`k`），這不是抽籤，所以沒有動畫。結算畫面會預告下一局由誰出題（`next`）。伺服器會向維基百科查證出題者指定的條目（`checkPage`）：標題與繁體顯示名稱以維基百科為準，消歧義頁與非條目頁面會被拒絕（回 `note: badpage`）。
 - **開始**：所有人都按準備後，倒數 3.5 秒開始，時間以伺服器為準。比賽中才加入的人先觀戰，狀態是 `idle`（下一局參賽），可以看到每個人的進度。
 - **勝負模式**，在房間裡選：
   - **步數少者勝**（`steps`）：同步賽。只要還有人沒走完同一步，網頁就會鎖住點擊，等所有人跟上。伺服器會把「已不可能少於目前最佳步數」的玩家判為 `out`。步數一樣時，比抵達所花的時間。
   - **搶先抵達**（`race`）：各走各的，第一個抵達的人獲勝。其他人都放棄的話，留下的最後一人獲勝。
-- 比賽中可以看到每位對手的步數、目前所在的條目和走過的路線，也可以打開對手正在看的頁面（唯讀，多人時用上方的按鈕切換要看誰）。
-- 有人離線時：在大廳可以移除該玩家，在比賽中可以判定該玩家棄權（訊息 `drop`，狀態變成 `left`）。
+- **防作弊**：步數與路線由伺服器自己記錄（每位玩家的 `moves`，第 0 筆是起點），不採信客戶端回報的步數。
+  - 網頁每走一步就送出 `{t:'mv', at, add}`：`at` 是 `add[0]` 的序號，每筆是 `{id, title, disp, via, back}`，`via` 是實際點選的連結標題。伺服器略過已收過的步驟；序號跳號時整則忽略，等網頁收到最新狀態後補送（每秒最多一次）。抵達終點送 `done`，放棄送 `quit`，格式相同。
+  - 伺服器立刻檢查：上一頁必須回到前一個條目、規則禁用上一頁時不得使用，而且第 n 步不得早於開賽後 n × 350 毫秒（`STEP_MIN`；網頁每換一頁至少 420 毫秒）。不符合就判定 `dq`（路線未通過驗證）。
+  - 每個「前進」步驟都會在背景向維基百科核對（`checkLink`）：先查 from 條目的連結表中有沒有 `via`，而且 `via`（可能是重新導向）通往下一個條目；查不到時，再比對玩家實際看到的 zh-tw 頁面的連結。確定不存在就判 `dq`。
+  - 抵達終點時先進入 `chk`（驗證中），等該玩家的所有步驟都核對完才變成 `done`。搶先抵達模式中，較早抵達但還在驗證的玩家會先等驗證結果，不會被較晚抵達的人搶走勝利。
+  - 維基百科連不上或逾時（6 秒）時一律放行，寧可放過也不誤判。以從各種條目出發的隨機點擊測試過 200 個合法連結，沒有誤判。
+- **聊天**：房間內有浮動的「聊天」按鈕，大廳、比賽中、結算畫面都能用，收合時顯示未讀數。訊息另外廣播（`{t:'chat', m}`），連線時送出最近 40 則紀錄（`{t:'chat', list}`），不放進每次的 `state`。每則最多 200 字；中文輸入法選字時按 Enter 不會送出。
+- **防濫用**：每個連線每秒最多 8 則訊息（最多累積 30 則），超過就斷線（代碼 4008）；聊天另外限制約每 1.4 秒一則（最多連發 5 則），超過時回 `note: slow`。名稱與條目名稱會去除控制字元、零寬字元與雙向文字控制字元；同一房間名稱重複時自動加上編號（例如「甲2」）。
+- 比賽中可以看到每位對手的步數、目前所在的條目和走過的路線，也可以打開對手正在看的頁面（唯讀，多人時用上方的按鈕切換要看誰）。重新整理或斷線重連時，伺服器會把自己記錄的路線（含上一頁的堆疊）傳回給該玩家，接著繼續比賽。
 - 玩家身分：瀏覽器分頁各自有一組 `pid`，存在 sessionStorage，伺服器不會把別人的 `pid` 傳出去。其他玩家只用公開的 `uid` 辨識。
 - 消歧義頁（`pageprops.disambiguation`）不得作為起點或終點。指定時會被拒絕，並列出幾個確切條目當作建議；隨機抽選和輸入建議清單也會排除消歧義頁。
 - 介面文字一律採正式書面語，稱呼玩家為「您」。
@@ -37,28 +48,40 @@
 - 點選連結：被點的連結先亮起，目前的條目往左滑並變淡，畫面中央出現「正在前往「…」」（按上一頁時是「正在返回」），新條目從右邊滑入（上一頁從左邊滑入），路線列上的新站會跳一下。換頁至少 0.42 秒，讓動畫看得到；載入期間計時暫停，不影響成績。
 - 近期戰績：對戰紀錄會寫出獲勝者，例如「甲 獲勝」、「您獲勝」、「平手」，小字列出自己的步數與是否抵達。
 - 系統設定為「減少動態效果」時，滑動改成淡入淡出、骰子不翻滾，但轉輪的名稱仍會跳動。
-- 舊分頁自動更新：`deploy.sh` 每次部署都會把版本號寫進 `index.html` 的 `BUILD` 和 `public/version.txt`。網頁開啟時（以及切回分頁時）會比對兩者，伺服器較新而且不在比賽中，就重新整理一次。
+- 舊分頁自動更新：`deploy.sh` 每次部署都會在 `.build/` 裡把版本號寫進 `app.js` 的 `BUILD` 和 `version.txt`（原始碼裡的 `BUILD` 不會被改動）。網頁開啟時（以及切回分頁時）會比對兩者，伺服器較新而且不在比賽中，就重新整理一次。
 
 ## 部署
 
-這台電腦的 wrangler 已經登入，使用 cs2-pickem 專案裡裝好的 wrangler。
+這台電腦的 wrangler 已經登入，使用 cs2-pickem 專案裡裝好的 wrangler。專案用 git 管理版本。
 
 ```sh
-# 房間伺服器（改了 rooms/ 才需要）
-cd rooms && /c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler deploy
+W=/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler
 
-# 網站，含 functions/。一定要用 deploy.sh，它會順便蓋上版本號（見上面「舊分頁自動更新」）
-cd /c/Claude_Code/wikirace && ./deploy.sh dev    # 預覽：dev.wikibattle.pages.dev
-cd /c/Claude_Code/wikirace && ./deploy.sh main   # 正式網址
+# 1. 測試：房間伺服器先上測試版，再部署預覽網站（dev.wikibattle.pages.dev 會接測試版房間伺服器）
+cd /c/Claude_Code/wikirace/rooms && $W deploy --env dev     # 改了 rooms/ 才需要
+cd /c/Claude_Code/wikirace && ./deploy.sh dev
+
+# 2. 正式：先 git commit，再部署房間伺服器（改了 rooms/ 才需要），緊接著部署網站
+git add -A && git commit -m "..."
+cd /c/Claude_Code/wikirace/rooms && $W deploy
+cd /c/Claude_Code/wikirace && ./deploy.sh main
 ```
 
-先用 `./deploy.sh dev` 測試，測完再 `./deploy.sh main`。部署到正式網址後，腳本會自動刪掉其他所有部署（舊版本和預覽），所以只會剩下 https://wikibattle.pages.dev 和這次部署的專屬網址。代價是無法在 Cloudflare 後台回復到舊版本，要回復就改程式重新部署。
+- 網站一定要用 `deploy.sh` 部署：它把 `public/` 複製到 `.build/`、蓋上版本號再上傳（見上面「舊分頁自動更新」）。
+- `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行，並把這次部署的 commit 標成 `deploy-<版本號>`。部署完會刪掉所有預覽部署，以及新部署和上一版以外的正式部署，所以 Cloudflare 後台永遠保留上一版可以回復。
+- 房間伺服器和網頁之間的訊息格式改了的話，要兩邊一起部署：先部署房間伺服器，緊接著部署網站。正在進行中的舊版分頁，那一局可能無法正常結算；比賽結束後會自動更新成新版。
 
-如果需要手動清理：
+## 出問題時回復
+
+- **網站**：Cloudflare 後台 → Workers & Pages → wikibattle → Deployments，在上一版的「⋯」選 **Rollback to this deployment**，立即生效。要回到更早的版本，就 `git checkout deploy-<版本號>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
+- **房間伺服器**：`cd rooms && $W rollback`，會回到上一個版本（`$W deployments list` 可看版本清單）。
+- 用 `git tag -l 'deploy-*'` 可以看到每次正式部署的版本。
+
+如果需要手動清理部署：
 
 ```sh
-/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler pages deployment list --project-name wikibattle --environment preview
-/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler pages deployment delete <Id> --project-name wikibattle --force
+$W pages deployment list --project-name wikibattle --environment preview
+$W pages deployment delete <Id> --project-name wikibattle --force
 ```
 
-房間伺服器和網頁之間的訊息格式改了的話，要兩邊一起部署：先部署房間伺服器，緊接著部署網站。
+用 `$W tail wikibattle-rooms` 可以即時看到房間伺服器的紀錄，例如被判定 `dq` 的路線（`dq <房間> <名稱> <from> <via> <to>`）和維基百科連不上的情況（`link check unavailable`）。
