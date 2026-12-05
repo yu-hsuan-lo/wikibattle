@@ -16,7 +16,7 @@
 public/          網站：index.html、app.js、_headers（安全標頭）、預覽圖
 functions/       Pages Function：/api/room/<代碼> 的 WebSocket 轉接
 rooms/           房間伺服器（Worker + Durable Object）
-deploy.sh        部署腳本：蓋版本號、正式部署打 git tag、保留上一版以便回復
+deploy.sh        部署腳本：蓋版本號、保留上一版正式部署以便回復
 docs/images/     README 的截圖
 DEVELOPMENT.md   本文件
 ```
@@ -82,7 +82,7 @@ cd .. && ./deploy.sh main
 ```
 
 - 網站一定要用 `deploy.sh` 部署：它把 `public/` 複製到 `.build/`、蓋上版本號再上傳（見上面「舊分頁自動更新」）。
-- `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行，並把這次部署的 commit 標成 `deploy-<版本號>`。部署完會刪掉所有預覽部署，以及新部署和上一版以外的正式部署，所以 Cloudflare 後台永遠保留上一版可以回復。
+- `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行，Cloudflare 會記下這次部署的 commit（部署清單的 Source 欄）。部署完會刪掉所有預覽部署，以及新部署和上一版以外的正式部署，所以 Cloudflare 後台永遠保留上一版可以回復。
 - 房間伺服器和網頁之間的訊息格式改了的話，要兩邊一起部署：先部署房間伺服器，緊接著部署網站。正在進行中的舊版分頁，那一局可能無法正常結算；比賽結束後會自動更新成新版。
 
 ## 自行部署
@@ -103,9 +103,9 @@ cd .. && ./deploy.sh main           # 網站（Cloudflare Pages 專案名稱為 
 
 ## 出問題時回復
 
-- **網站**：Cloudflare 後台 → Workers & Pages → wikibattle → Deployments，在上一版的「⋯」選 **Rollback to this deployment**，立即生效。要回到更早的版本，就 `git checkout deploy-<版本號>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
+- **網站**：Cloudflare 後台 → Workers & Pages → wikibattle → Deployments，在上一版的「⋯」選 **Rollback to this deployment**，立即生效。要回到更早的版本，用 `git log` 找到那個 commit，`git checkout <commit>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
 - **房間伺服器**：`cd rooms && $W rollback`，會回到上一個版本（`$W deployments list` 可看版本清單）。
-- 用 `git tag -l 'deploy-*'` 可以看到每次正式部署的版本。
+- 每次正式部署對應哪個 commit，可用 `$W pages deployment list --project-name wikibattle` 查看（Source 欄）。
 
 如果需要手動清理部署：
 

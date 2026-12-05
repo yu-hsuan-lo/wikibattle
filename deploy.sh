@@ -3,7 +3,7 @@
 #                         ./deploy.sh main  (production)
 # public/ is copied to .build/ and a build number is stamped there (BUILD in app.js and version.txt), so open tabs
 # running an older build reload themselves (see checkBuild in app.js) while the source stays untouched.
-# Production requires a clean git tree and tags the deployed commit deploy-<build>.
+# Production requires a clean git tree, so the commit Cloudflare records for the deployment is exactly what went live.
 # After a production deploy, preview deployments and all production deployments except the new one and the one
 # before it are deleted, so the previous version stays available for a one-click rollback in the Cloudflare dashboard.
 set -e
@@ -22,7 +22,6 @@ printf '%s\n' "$v" > .build/version.txt
 out=$($W pages deploy .build --branch "$branch" --commit-dirty=true 2>&1) || { printf '%s\n' "$out"; exit 1; }
 printf '%s\n' "$out" | tail -2
 [ "$branch" = main ] || exit 0
-git tag "deploy-$v" && echo "tagged deploy-$v"
 
 # keep the deployment just made (its id starts with the hash in the URL wrangler printed) and the previous production one
 keep=$(printf '%s\n' "$out" | grep -oE 'https://[0-9a-f]{8}\.wikibattle\.pages\.dev' | head -1 | sed 's#https://##; s#\..*##')
