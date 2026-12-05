@@ -2,8 +2,6 @@
 
 從一個維基百科條目出發，只能點選內文中的連結，比誰先抵達終點條目。支援 2–8 人即時對戰，也可以自己出題練習。
 
-A real-time multiplayer race through Chinese Wikipedia links: start from one article, click only links in the text, and be the first to reach the target.
-
 **立即遊玩：<https://wikibattle.pages.dev>**
 
 ![對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目](docs/images/battle.jpg)
@@ -37,39 +35,4 @@ A real-time multiplayer race through Chinese Wikipedia links: start from one art
 | --- | --- |
 | ![房間大廳：玩家名單、起點與終點、房間聊天](docs/images/lobby.jpg) | ![觀戰面板：右側顯示對手目前所在的條目](docs/images/spectate.jpg) |
 
-## 技術架構
-
-- **前端**：單一 HTML 加上原生 JavaScript，不用框架，也不需要建置步驟。條目內容由瀏覽器直接向 zh.wikipedia.org API 取得。
-- **後端**：Cloudflare Pages 提供網站與一支 Pages Function，負責把 WebSocket 轉給房間伺服器。房間伺服器是 Cloudflare Worker 上的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
-- **安全性**：嚴格的 Content Security Policy（不允許 inline script）、訊息與聊天頻率限制、伺服器端路線驗證、玩家身分代碼不外流。
-
-```
-public/       網站：index.html、app.js、_headers（安全標頭）、預覽圖
-functions/    Pages Function：/api/room/<代碼> 的 WebSocket 轉接
-rooms/        房間伺服器（Worker + Durable Object）
-deploy.sh     部署腳本：蓋版本號、正式部署打 git tag、保留上一版以便回復
-docs/         開發說明與截圖
-```
-
-對戰規則在程式裡的實作、通訊協定，以及部署與回復方式，請見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
-
-## 自行部署
-
-需要 Cloudflare 帳號，以及已登入的 [wrangler](https://developers.cloudflare.com/workers/wrangler/)（`npx wrangler login`）。
-
-```sh
-cd rooms && npx wrangler deploy     # 房間伺服器
-cd .. && ./deploy.sh main           # 網站（Cloudflare Pages 專案名稱為 wikibattle）
-```
-
-若要部署到其他網址，請一併修改以下位置的 `wikibattle.pages.dev`：
-
-- `functions/api/room/[code].js` 的來源檢查
-- `public/_headers` 的 `connect-src`
-- `public/index.html` 的 `og:*` 網址
-- `rooms/src/room.js` 向維基百科送出的 User-Agent
-
-## 致謝與聲明
-
-- 條目內容來自[中文維基百科](https://zh.wikipedia.org/)，依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權，於遊玩時即時讀取，並未收錄在本專案中。
-- 本專案為非官方遊戲，與維基媒體基金會無關。「Wikipedia」名稱及拼圖球標誌（`public/globe.webp`、`public/cover.jpg`）為維基媒體基金會的商標。
+開發、部署與技術架構，請看 [DEVELOPMENT.md](DEVELOPMENT.md)。

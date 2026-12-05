@@ -1,8 +1,25 @@
-# 開發說明
+# 開發文件
 
-網址：https://wikibattle.pages.dev　｜　專案介紹見 [README](../README.md)
+[維基百科對戰](README.md)的開發、部署和維護說明。網站介紹見 [README](README.md)。
 
-本文件記錄架構、對戰規則在程式裡的實作、通訊協定，以及部署與回復方式。
+網址：https://wikibattle.pages.dev
+
+## 技術概要
+
+- **前端**：單一 HTML 加上原生 JavaScript，不用框架，也不需要建置步驟。條目內容由瀏覽器直接向 zh.wikipedia.org API 取得。
+- **後端**：Cloudflare Pages 提供網站與一支 Pages Function，負責把 WebSocket 轉給房間伺服器。房間伺服器是 Cloudflare Worker 上的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
+- **安全性**：嚴格的 Content Security Policy（不允許 inline script）、訊息與聊天頻率限制、伺服器端路線驗證、玩家身分代碼不外流。
+
+## 專案結構
+
+```
+public/          網站：index.html、app.js、_headers（安全標頭）、預覽圖
+functions/       Pages Function：/api/room/<代碼> 的 WebSocket 轉接
+rooms/           房間伺服器（Worker + Durable Object）
+deploy.sh        部署腳本：蓋版本號、正式部署打 git tag、保留上一版以便回復
+docs/images/     README 的截圖
+DEVELOPMENT.md   本文件
+```
 
 ## 架構
 
@@ -68,6 +85,22 @@ cd .. && ./deploy.sh main
 - `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行，並把這次部署的 commit 標成 `deploy-<版本號>`。部署完會刪掉所有預覽部署，以及新部署和上一版以外的正式部署，所以 Cloudflare 後台永遠保留上一版可以回復。
 - 房間伺服器和網頁之間的訊息格式改了的話，要兩邊一起部署：先部署房間伺服器，緊接著部署網站。正在進行中的舊版分頁，那一局可能無法正常結算；比賽結束後會自動更新成新版。
 
+## 自行部署
+
+需要 Cloudflare 帳號，以及已登入的 [wrangler](https://developers.cloudflare.com/workers/wrangler/)（`npx wrangler login`）。
+
+```sh
+cd rooms && npx wrangler deploy     # 房間伺服器
+cd .. && ./deploy.sh main           # 網站（Cloudflare Pages 專案名稱為 wikibattle）
+```
+
+若要部署到其他網址，請一併修改以下位置的 `wikibattle.pages.dev`：
+
+- `functions/api/room/[code].js` 的來源檢查
+- `public/_headers` 的 `connect-src`
+- `public/index.html` 的 `og:*` 網址
+- `rooms/src/room.js` 向維基百科送出的 User-Agent
+
 ## 出問題時回復
 
 - **網站**：Cloudflare 後台 → Workers & Pages → wikibattle → Deployments，在上一版的「⋯」選 **Rollback to this deployment**，立即生效。要回到更早的版本，就 `git checkout deploy-<版本號>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
@@ -82,3 +115,8 @@ $W pages deployment delete <Id> --project-name wikibattle --force
 ```
 
 用 `$W tail wikibattle-rooms` 可以即時看到房間伺服器的紀錄，例如被判定 `dq` 的路線（`dq <房間> <名稱> <from> <via> <to>`）和維基百科連不上的情況（`link check unavailable`）。
+
+## 致謝與聲明
+
+- 條目內容來自[中文維基百科](https://zh.wikipedia.org/)，依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權，於遊玩時即時讀取，並未收錄在本專案中。
+- 本專案為非官方遊戲，與維基媒體基金會無關。「Wikipedia」名稱及拼圖球標誌（`public/globe.webp`、`public/cover.jpg`）為維基媒體基金會的商標。
