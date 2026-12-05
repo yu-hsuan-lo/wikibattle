@@ -640,6 +640,12 @@ document.addEventListener('click',e=>{
   kickArm={uid,t:Date.now()};drawLobby();setTimeout(()=>{if(kickArm.uid===uid&&Date.now()-kickArm.t>=3000)drawLobby()},3100);
 });
 $('b-rand').addEventListener('click',randomize);
+/* light / dark: theme.js applies it; the whole page cross-fades where View Transitions exist */
+document.querySelectorAll('.theme-b').forEach(b=>b.addEventListener('click',()=>{
+  if(!window.wrTheme)return;
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.startViewTransition(()=>wrTheme.toggle());
+  else wrTheme.toggle();
+}));
 $('chat-b').addEventListener('click',()=>chatOpen($('chat-p').hidden));
 $('chat-x').addEventListener('click',()=>{chatOpen(false);$('chat-b').focus()});
 $('chat-send').addEventListener('click',chatSend);

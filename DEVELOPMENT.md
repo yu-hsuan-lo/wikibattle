@@ -13,7 +13,7 @@
 ## 專案結構
 
 ```
-public/          網站：index.html、app.js、_headers（安全標頭）、預覽圖
+public/          網站：index.html、app.js、theme.js（淺色／深色）、_headers（安全標頭）、預覽圖
 functions/       Pages Function：/api/room/<代碼> 的 WebSocket 轉接
 rooms/           房間伺服器（Worker + Durable Object）
 deploy.sh        部署腳本：蓋版本號、保留上一版正式部署以便回復
@@ -25,7 +25,7 @@ DEVELOPMENT.md   本文件
 
 | 部分 | 位置 | 說明 |
 | --- | --- | --- |
-| 網頁 | `public/index.html`、`public/app.js` | HTML 與 CSS 在 index.html，程式全部在 app.js（整段包在一個區塊裡，不建立全域變數）。條目內容直接從瀏覽器呼叫 zh.wikipedia.org API 取得（CORS `origin=*`，`variant=zh-tw` 轉成繁體）。 |
+| 網頁 | `public/index.html`、`public/app.js`、`public/theme.js` | HTML 與 CSS 在 index.html，程式全部在 app.js（整段包在一個區塊裡，不建立全域變數）；只有切換淺色／深色的 theme.js 放在 `<head>` 先載入。條目內容直接從瀏覽器呼叫 zh.wikipedia.org API 取得（CORS `origin=*`，`variant=zh-tw` 轉成繁體）。 |
 | 安全標頭 | `public/_headers` | CSP（只允許本站的 app.js 執行，不允許 inline script；條目內容只能從維基百科／維基媒體載入）、禁止被其他網站以 iframe 嵌入等。新增外部資源時要記得一併放行。 |
 | 轉接層 | `functions/api/room/[code].js` | Pages Function。把 `/api/room/<代碼>` 的 WebSocket 轉給房間伺服器。 |
 | 房間伺服器 | `rooms/src/room.js` | Worker `wikibattle-rooms`，裡面是 Durable Object `Room`，一個房間一個實例，使用 SQLite storage。`workers_dev` 關閉，不對外開網址。 |
@@ -61,6 +61,7 @@ DEVELOPMENT.md   本文件
 - 「隨機」抽選：按鈕上的骰子翻滾、點數亂跳；輸入框上會蓋一層拉霸轉輪（`.reel`），先閃動顯示「抽選中…」，取得條目後快速捲過一批隨機條目名稱、逐漸變慢，最後停在抽中的條目（練習模式起點先停、終點後停）。房間裡其他玩家看到出題者的新題目時，輸入框會閃一下。
 - 點選連結：被點的連結先亮起，目前的條目往左滑並變淡，畫面中央出現「正在前往「…」」（按上一頁時是「正在返回」），新條目從右邊滑入（上一頁從左邊滑入），路線列上的新站會跳一下。換頁至少 0.42 秒，讓動畫看得到；載入期間計時暫停，不影響成績。
 - 近期戰績：對戰紀錄會寫出獲勝者，例如「甲 獲勝」、「您獲勝」、「平手」，小字列出自己的步數與是否抵達。
+- 淺色／深色：預設跟隨系統設定，首頁右上角與房間大廳的按鈕（月亮／太陽圖示）可以切換，選擇存在 localStorage（`wr-theme`），之後一直使用該設定。`public/theme.js` 在 `<head>` 載入，第一次繪製前就設好 `<html data-theme>`，不會先閃一下錯的顏色；CSS 的顏色都用 `light-dark()` 寫，`:root[data-theme]` 只負責指定 `color-scheme`。切換時整頁淡入淡出（View Transitions），手機瀏覽器的網址列顏色（`theme-color`）也跟著換。
 - 系統設定為「減少動態效果」時，滑動改成淡入淡出、骰子不翻滾，但轉輪的名稱仍會跳動。
 - 舊分頁自動更新：`deploy.sh` 每次部署都會在 `.build/` 裡把版本號寫進 `app.js` 的 `BUILD` 和 `version.txt`（原始碼裡的 `BUILD` 不會被改動）。網頁開啟時（以及切回分頁時）會比對兩者，伺服器較新而且不在比賽中，就重新整理一次。
 

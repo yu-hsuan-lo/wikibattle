@@ -17,6 +17,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="維基百科對戰：自起點條目出發，僅能點選內文連結，最先抵達終點條目者獲勝。">
 <meta name="twitter:card" content="summary_large_image">
+<script src="/theme.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Crect width='4' height='4' fill='%23fff'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z' fill='%23202122'/%3E%3C/svg%3E">
 <link rel="preload" href="/globe.webp" as="image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,6 +30,8 @@
    COLOUR Wikipedia link blue as the dominant band, white paper, coral #ff5a36 for start buttons, waiting notices and the winner
    TYPE   Noto Serif TC for titles (Wikipedia's serif headings), Noto Sans TC for everything else
    LAYOUT home: blue band, tabbed card (live battle | practice) overlapping it, rules | history; room: code in the band, roster + plates card; play: sticky bar, route strip, paper */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1424);--ink:light-dark(#202122,#e6ebf3);--mute:light-dark(#54595d,#9aa7ba);--line:light-dark(#c8ccd1,#2b3a57);--card:light-dark(#ffffff,#16203a);--soft:light-dark(#f1f4fa,#101a30);--blue:light-dark(#3366cc,#7aa2ff);--band:light-dark(#3366cc,#1a3166);--hot:#ff5a36}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:150px}
@@ -266,7 +269,12 @@ button:focus-visible,[role=link]:focus-visible,input:focus-visible{outline:3px s
 .toast{position:fixed;left:50%;bottom:24px;z-index:60;width:max-content;max-width:calc(100% - 32px);padding:10px 18px;border-radius:999px;background:#202122;color:#fff;opacity:0;transform:translate(-50%,16px);transition:opacity .25s,transform .25s;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* cover: the puzzle globe beside the title */
-.hero{display:flex;align-items:center;gap:clamp(16px,4vw,56px)}
+.hero{position:relative;display:flex;align-items:center;gap:clamp(16px,4vw,56px)}
+.theme-b{display:inline-grid;place-items:center;width:44px;padding:0}
+.theme-b svg{width:20px;height:20px}
+.theme-b .i-sun,:root[data-theme=light] .theme-b .i-moon{display:none}
+:root[data-theme=light] .theme-b .i-sun{display:block}
+.th-home{position:absolute;z-index:2;top:calc(12px - clamp(28px,4vw,52px));right:0}
 .hero>div{flex:1}
 .globe{flex:none;width:clamp(92px,15vw,184px);height:auto;margin-block:-8px -24px;filter:drop-shadow(0 12px 18px rgb(0 0 0/.35));animation:bob 7s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-6px) rotate(-4deg)}}
@@ -385,6 +393,7 @@ input.landed{animation:landed .9s ease-out}
       <p>自指定的起點條目出發，僅能點選條目內文中的連結，以最少步數或最短時間抵達終點條目者獲勝。</p>
     </div>
     <img class="globe" src="/globe.webp" width="184" height="168" alt="">
+    <button type="button" class="wb theme-b th-home" title="切換淺色／深色" aria-label="切換淺色／深色"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div></header>
   <section class="band race"><div class="wrap card">
     <div class="tabs" role="tablist">
@@ -455,7 +464,7 @@ input.landed{animation:landed .9s ease-out}
 <main id="lobby" hidden>
   <header class="band top"><div class="wrap lh">
     <div><small>房間代碼</small><h1 id="l-code"></h1></div>
-    <div class="lacts"><button type="button" class="wb" id="b-invite">複製邀請連結</button><button type="button" class="wb" id="b-leave">離開房間</button></div>
+    <div class="lacts"><button type="button" class="wb" id="b-invite">複製邀請連結</button><button type="button" class="wb" id="b-leave">離開房間</button><button type="button" class="wb theme-b" title="切換淺色／深色" aria-label="切換淺色／深色"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
   </div></header>
   <section class="band race"><div class="wrap card">
     <div class="lhd"><h2>玩家</h2><span id="l-count"></span></div>
