@@ -1,13 +1,22 @@
 {
-  // 網站本體（Cloudflare Pages）：public/ 是網頁，functions/ 是 /api/room/* 的轉接
-  // 正式網址接 wikibattle-rooms；預覽部署（./deploy.sh dev）接測試用的 wikibattle-rooms-dev
+  // 整個網站就是這一個 Worker：public/ 的網頁，加上 /api/room/* 的對戰房間（Durable Object，src/room.js）
+  // 正式：./deploy.sh main → wikibattle；測試：./deploy.sh dev → wikibattle-dev，房間與正式版完全分開
   "name": "wikibattle",
-  "pages_build_output_dir": "./public",
+  "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room", "script_name": "wikibattle-rooms" }] },
+  // 網頁直接由 Cloudflare 提供，只有 /api/* 先經過 src/worker.js；deploy.sh 部署時改用蓋好版本號的 .build/
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // 只用自己的網域：不開 *.workers.dev，也不開各版本的預覽網址
+  "workers_dev": false,
+  "preview_urls": false,
   "env": {
-    "preview": {
-      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room", "script_name": "wikibattle-rooms-dev" }] }
+    "dev": {
+      "name": "wikibattle-dev",
+      "workers_dev": false,
+      "preview_urls": false,
+      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
     }
   }
 }

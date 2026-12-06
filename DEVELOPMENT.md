@@ -2,21 +2,22 @@
 
 [維基百科對戰](README.md)的開發、部署和維護說明。網站介紹見 [README](README.md)。
 
-網址：https://wikibattle.pages.dev
+網址：https://<網域>
 
 ## 技術概要
 
 - **前端**：單一 HTML 加上原生 JavaScript，不用框架，也不需要建置步驟。條目內容由瀏覽器直接向 zh.wikipedia.org API 取得。
-- **後端**：Cloudflare Pages 提供網站與一支 Pages Function，負責把 WebSocket 轉給房間伺服器。房間伺服器是 Cloudflare Worker 上的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
+- **後端**：整個網站是一個 Cloudflare Worker `wikibattle`，綁在自己的網域上。網頁由 Worker 的靜態檔案（Static Assets）直接提供；`/api/room/<代碼>` 的 WebSocket 交給同一個 Worker 裡的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
 - **安全性**：嚴格的 Content Security Policy（不允許 inline script）、訊息與聊天頻率限制、伺服器端路線驗證、玩家身分代碼不外流。
 
 ## 專案結構
 
 ```
-public/          網站：index.html、app.js、theme.js（淺色／深色）、_headers（安全標頭）、預覽圖
-functions/       Pages Function：/api/room/<代碼> 的 WebSocket 轉接
-rooms/           房間伺服器（Worker + Durable Object）
-deploy.sh        部署腳本：蓋版本號、保留上一版正式部署以便回復
+public/          網頁：index.html、app.js、theme.js（淺色／深色）、_headers（安全標頭）、預覽圖
+src/worker.js    Worker 入口：/api/room/<代碼> 交給房間，其餘都是 public/ 的靜態檔案
+src/room.js      房間（Durable Object）
+wrangler.jsonc   Worker 設定：網域、靜態檔案、Durable Object，以及測試用的 env dev
+deploy.sh        部署腳本：蓋版本號後部署（dev 為測試版，main 為正式版）
 docs/images/     README 的截圖（淺色、深色各一張，README 用 <picture> 依 GitHub 主題顯示）
 DEVELOPMENT.md   本文件
 ```
@@ -27,9 +28,10 @@ DEVELOPMENT.md   本文件
 | --- | --- | --- |
 | 網頁 | `public/index.html`、`public/app.js`、`public/theme.js` | HTML 與 CSS 在 index.html，程式全部在 app.js（整段包在一個區塊裡，不建立全域變數）；只有切換淺色／深色的 theme.js 放在 `<head>` 先載入。條目內容直接從瀏覽器呼叫 zh.wikipedia.org API 取得（CORS `origin=*`，`variant=zh-tw` 轉成繁體）。 |
 | 安全標頭 | `public/_headers` | CSP（只允許本站的 app.js 執行，不允許 inline script；條目內容只能從維基百科／維基媒體載入）、禁止被其他網站以 iframe 嵌入等。新增外部資源時要記得一併放行。 |
-| 轉接層 | `functions/api/room/[code].js` | Pages Function。把 `/api/room/<代碼>` 的 WebSocket 轉給房間伺服器。 |
-| 房間伺服器 | `rooms/src/room.js` | Worker `wikibattle-rooms`，裡面是 Durable Object `Room`，一個房間一個實例，使用 SQLite storage。`workers_dev` 關閉，不對外開網址。 |
-| 測試用房間伺服器 | 同上，`--env dev` | Worker `wikibattle-rooms-dev`。預覽部署（`./deploy.sh dev`、dev.wikibattle.pages.dev）一律接這一個，測試不會影響正式房間。設定在兩個 `wrangler.jsonc` 的 `env`。 |
+| Worker 入口 | `src/worker.js` | 只有 `/api/*` 會先經過這裡（`run_worker_first`），其餘請求直接由靜態檔案回應。`/api/room/<代碼>` 檢查代碼格式、必須是 WebSocket，而且 `Origin` 要和網站同源（其他網站的網頁不能代替訪客加入房間），再交給該房間的 Durable Object。 |
+| 房間 | `src/room.js` | Durable Object `Room`，一個房間一個實例，使用 SQLite storage。 |
+| 網址 | `wrangler.jsonc` | 只用自己的網域（`routes` 的 `custom_domain`）。`workers_dev` 和 `preview_urls` 都關閉，所以沒有 `*.workers.dev` 網址，舊版本也沒有自己的網址。 |
+| 測試版 | `wrangler.jsonc` 的 `env.dev` | Worker `wikibattle-dev`，網址是 `dev.<網域>`。房間是另一組 Durable Object，測試不會影響正式房間。測完用 `./deploy.sh dev-remove` 刪掉。 |
 
 ## 對戰規則（程式裡的實作）
 
@@ -80,49 +82,38 @@ DEVELOPMENT.md   本文件
 需要已登入 Cloudflare 的 wrangler（`npx wrangler login`）。`deploy.sh` 預設使用作者電腦上 cs2-pickem 專案裡裝好的 wrangler（`/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler`），找不到時改用 `npx wrangler`，也可以用環境變數 `WRANGLER` 指定。專案用 git 管理版本。
 
 ```sh
-W="npx wrangler"   # 作者電腦上是 /c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler
+# 本機測試：http://localhost:8787，房間也在本機執行
+npx wrangler dev --env=""
 
-# 1. 測試：房間伺服器先上測試版，再部署預覽網站（dev.wikibattle.pages.dev 會接測試版房間伺服器）
-cd rooms && $W deploy --env dev     # 改了 rooms/ 才需要
-cd .. && ./deploy.sh dev
+# 1. 測試版：部署到 dev.<網域>，測完刪掉
+./deploy.sh dev
+./deploy.sh dev-remove
 
-# 2. 正式：先 git commit，再部署房間伺服器（改了 rooms/ 才需要），緊接著部署網站
+# 2. 正式版：先 git commit 再部署
 git add -A && git commit -m "..."
-cd rooms && $W deploy
-cd .. && ./deploy.sh main
+./deploy.sh main
 ```
 
-- 網站一定要用 `deploy.sh` 部署：它把 `public/` 複製到 `.build/`、蓋上版本號再上傳（見上面「舊分頁自動更新」）。
-- `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行，Cloudflare 會記下這次部署的 commit（部署清單的 Source 欄）。部署完會刪掉所有預覽部署，以及新部署和上一版以外的正式部署，所以 Cloudflare 後台永遠保留上一版可以回復。
-- 房間伺服器和網頁之間的訊息格式改了的話，要兩邊一起部署：先部署房間伺服器，緊接著部署網站。正在進行中的舊版分頁，那一局可能無法正常結算；比賽結束後會自動更新成新版。
+- 一定要用 `deploy.sh` 部署：它把 `public/` 複製到 `.build/`、蓋上版本號再上傳（見上面「舊分頁自動更新」）。
+- `./deploy.sh main` 只在 git 沒有未提交的變更時才會執行。每個版本都標上 commit（`--tag`），`$W versions list` 可以看到哪個 commit 上線過。
+- 網頁和房間在同一個 Worker，一次部署就會一起更新。部署時房間的連線會中斷，網頁會自動重新連上，接回原本的比賽（房間資料存在 SQLite storage，尚未完成的路線驗證也會接續）。如果改了網頁和房間之間的訊息格式，進行中的舊版分頁那一局可能無法正常結算；比賽結束後會自動更新成新版。
 
 ## 自行部署
 
 需要 Cloudflare 帳號，以及已登入的 [wrangler](https://developers.cloudflare.com/workers/wrangler/)（`npx wrangler login`）。
 
-```sh
-cd rooms && npx wrangler deploy     # 房間伺服器
-cd .. && ./deploy.sh main           # 網站（Cloudflare Pages 專案名稱為 wikibattle）
-```
+網域要先加進同一個 Cloudflare 帳號。把以下位置的 `<網域>` 換成自己的網域，再執行 `./deploy.sh main`：
 
-若要部署到其他網址，請一併修改以下位置的 `wikibattle.pages.dev`：
-
-- `functions/api/room/[code].js` 的來源檢查
+- `wrangler.jsonc` 的 `routes`（正式版與 `env.dev`）
 - `public/_headers` 的 `connect-src`
 - `public/index.html` 的 `og:*` 網址
-- `rooms/src/room.js` 向維基百科送出的 User-Agent
+- `public/app.js` 在本機檔案開啟時的提示文字
+- `src/room.js` 向維基百科送出的 User-Agent
 
 ## 出問題時回復
 
-- **網站**：Cloudflare 後台 → Workers & Pages → wikibattle → Deployments，在上一版的「⋯」選 **Rollback to this deployment**，立即生效。要回到更早的版本，用 `git log` 找到那個 commit，`git checkout <commit>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
-- **房間伺服器**：`cd rooms && $W rollback`，會回到上一個版本（`$W deployments list` 可看版本清單）。
-- 每次正式部署對應哪個 commit，可用 `$W pages deployment list --project-name wikibattle` 查看（Source 欄）。
+- `$W rollback` 會回到上一個版本，立即生效，網頁和房間一起回復（`$W versions list` 可看版本清單，tag 欄是 commit）。也可以在 Cloudflare 後台 → Workers & Pages → wikibattle → Deployments 操作。
+- 要回到更早的版本，用 `git log` 找到那個 commit，`git checkout <commit>` 後執行 `./deploy.sh main`（記得之後 `git checkout main` 回來）。
+- 回復後，已開著網頁的分頁會因為 `version.txt` 不同而重新整理一次。
 
-如果需要手動清理部署：
-
-```sh
-$W pages deployment list --project-name wikibattle --environment preview
-$W pages deployment delete <Id> --project-name wikibattle --force
-```
-
-用 `$W tail wikibattle-rooms` 可以即時看到房間伺服器的紀錄，例如被判定 `dq` 的路線（`dq <房間> <名稱> <from> <via> <to>`）和維基百科連不上的情況（`link check unavailable`）。
+用 `$W tail wikibattle` 可以即時看到 Worker 和房間的紀錄，例如被判定 `dq` 的路線（`dq <房間> <名稱> <from> <via> <to>`）和維基百科連不上的情況（`link check unavailable`）。

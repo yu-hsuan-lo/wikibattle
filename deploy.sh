@@ -1,17 +1,24 @@
 #!/bin/sh
-# Deploy the site. Usage: ./deploy.sh dev   (preview at dev.wikibattle.pages.dev; its rooms run on the test server wikibattle-rooms-dev)
-#                         ./deploy.sh main  (production)
+# Deploy the site: one Worker serving the page (public/) and the battle rooms (src/). Usage:
+#   ./deploy.sh dev          test copy, Worker wikibattle-dev on the dev. subdomain; its rooms are separate from production
+#   ./deploy.sh main         production, Worker wikibattle
+#   ./deploy.sh dev-remove   delete the test copy (and its dev. address) when testing is done
 # public/ is copied to .build/ and a build number is stamped there (BUILD in app.js and version.txt), so open tabs
 # running an older build reload themselves (see checkBuild in app.js) while the source stays untouched.
-# Production requires a clean git tree, so the commit Cloudflare records for the deployment is exactly what went live.
-# After a production deploy, preview deployments and all production deployments except the new one and the one
-# before it are deleted, so the previous version stays available for a one-click rollback in the Cloudflare dashboard.
+# Production requires a clean git tree; the version is tagged with the commit, so `wrangler versions list` shows
+# which commit went live. Cloudflare keeps earlier versions for `wrangler rollback`; with preview_urls off
+# none of them has an address of its own.
 set -e
 cd "$(dirname "$0")"
 W=${WRANGLER:-/c/Claude_Code/cs2-pickem/node_modules/.bin/wrangler} # set WRANGLER to use another wrangler
 [ -x "$W" ] || [ -n "$WRANGLER" ] || W="npx wrangler"
-branch="${1:-dev}"
-if [ "$branch" = main ] && [ -n "$(git status --porcelain)" ]; then
+case "${1:-dev}" in
+  main) env= ;;
+  dev) env=dev ;;
+  dev-remove) exec $W delete --env dev ;;
+  *) echo "usage: ./deploy.sh dev | main | dev-remove"; exit 1 ;;
+esac
+if [ -z "$env" ] && [ -n "$(git status --porcelain)" ]; then
   echo "正式部署前，請先以 git commit 提交所有變更："; git status --short; exit 1
 fi
 v=$(date +%Y%m%d%H%M%S)
@@ -19,20 +26,5 @@ rm -rf .build && cp -r public .build
 sed -i "s/^const BUILD='[^']*';/const BUILD='$v';/" .build/app.js
 grep -q "^const BUILD='$v';" .build/app.js || { echo "could not stamp BUILD in app.js"; exit 1; }
 printf '%s\n' "$v" > .build/version.txt
-out=$($W pages deploy .build --branch "$branch" --commit-dirty=true 2>&1) || { printf '%s\n' "$out"; exit 1; }
-printf '%s\n' "$out" | tail -2
-[ "$branch" = main ] || exit 0
-
-# keep the deployment just made (its id starts with the hash in the URL wrangler printed) and the previous production one
-keep=$(printf '%s\n' "$out" | grep -oE 'https://[0-9a-f]{8}\.wikibattle\.pages\.dev' | head -1 | sed 's#https://##; s#\..*##')
-[ -n "$keep" ] || { echo "could not read the new deployment id; skipped cleanup"; exit 0; }
-ids() { $W pages deployment list --project-name wikibattle --environment "$1" 2>/dev/null | grep -oE '^│ [0-9a-f-]{36}' | tr -d '│ '; }
-prev=
-for id in $(ids production); do # newest first
-  case "$id" in "$keep"*) continue ;; esac
-  if [ -z "$prev" ]; then prev=$id; echo "kept previous deployment $id for rollback"; continue; fi
-  $W pages deployment delete "$id" --project-name wikibattle --force >/dev/null 2>&1 && echo "removed old deployment $id"
-done
-for id in $(ids preview); do
-  $W pages deployment delete "$id" --project-name wikibattle --force >/dev/null 2>&1 && echo "removed preview deployment $id"
-done
+tag=$(git rev-parse --short HEAD)$([ -z "$(git status --porcelain)" ] || echo -dirty)
+$W deploy --env="$env" --assets .build --tag "$tag" --message "build $v, $(git log -1 --format=%s | cut -c1-80)"

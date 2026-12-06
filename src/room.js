@@ -647,4 +647,3 @@ export class Room extends DurableObject {
   }
 }
 
-export default { fetch: () => new Response('Not found', { status: 404 }) };
