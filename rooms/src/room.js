@@ -6,6 +6,9 @@
 // 防作弊：每一步由伺服器自行記錄（moves），並向維基百科核對「上一頁確實連到下一頁」；不合格者判定 dq。
 //   抵達終點時先進入 chk（驗證中），驗證完才算 done。維基百科連不上時不判定違規（寧可放過，不可錯殺）。
 // 「步數少者勝」為同步進行：客戶端在自己步數超過其他進行中的玩家時鎖住點擊；這裡負責判定「已不可能獲勝」並結算。
+// 用時不計載入與同步等待：客戶端點選連結時送 ld，載入完成送出該步（mv）時，兩者之間的時間不計（每步最多 LOAD_MAX）；
+//   起點條目的載入由開賽時起算，到客戶端送 in 為止。同步等待的時間由伺服器依各玩家的步數自行記錄（wt）。
+//   因此較晚抵達的玩家仍可能以較短的用時獲勝：有人抵達後，等到其他玩家確定無法更快（floor）才結算，必要時以 alarm 喚醒。
 import { DurableObject } from 'cloudflare:workers';
 
 const IDLE = 12 * 3600e3; // 無人連線超過這麼久，房間代碼即可重新使用
@@ -13,6 +16,7 @@ const COUNTDOWN = 3500;
 const MAX = 8;
 const HOST_GRACE = 30e3; // 房主離線超過這麼久才換人，避免網路短暫中斷就失去房主
 const STEP_MIN = 350; // 網頁每換一頁至少 420 毫秒；比這更快抵達第 n 步就不可能是正常點擊
+const LOAD_MAX = 5000; // 每一步最多扣除這麼多載入時間（載入時間由客戶端的 ld 與 mv 界定，設上限以免被濫用）
 const MAX_MOVES = 300;
 const RATE = 8, BURST = 30; // 每個連線每秒 RATE 則訊息，最多累積 BURST 則
 const CHAT_RATE = 0.7, CHAT_BURST = 5, CHAT_KEEP = 40; // 聊天另有較嚴的頻率限制；房間保留最近 CHAT_KEEP 則
@@ -94,7 +98,10 @@ export class Room extends DurableObject {
       if (this.s) {
         this.s.banned = this.s.banned || [];
         this.s.chat = this.s.chat || [];
-        for (const p of this.s.players) { p.moves = p.moves || []; delete p.steps; delete p.cur; delete p.path; }
+        for (const p of this.s.players) {
+          p.moves = p.moves || []; delete p.steps; delete p.cur; delete p.path;
+          Object.assign(p, { ld: p.ld || 0, ldAt: p.ldAt || 0, ldStep: p.ldStep ?? -2, wt: p.wt || 0, wtAt: p.wtAt || 0 });
+        }
         if (!this.s.host) this.s.host = (this.s.players.find(p => !p.left) || {}).pid || '';
         if (!this.s.hostOff) this.s.hostOff = Date.now(); // 重新啟動（例如部署）後，房主重新連線前也有寬限時間
       }
@@ -270,10 +277,24 @@ export class Room extends DurableObject {
         me.ready = !!m.v && s.players.length >= 2 && !!s.start && !!s.target && s.start.id !== s.target.id;
         if (s.players.length >= 2 && s.players.every(p => p.ready)) this.begin(now);
         break;
+      case 'ld': // 點選了連結，開始載入下一頁；每一步只能開始一次，同步等待中不受理
+        if (s.phase !== 'play' || me.st !== 'play' || now < s.startAt || me.wtAt) return;
+        if (me.ldAt && me.ldStep === -1) this.loaded(me, now); // 未送 in 的客戶端：起點的載入到此為止
+        if (me.ldAt || me.ldStep === stepsOf(me)) return;
+        me.ldAt = now;
+        me.ldStep = stepsOf(me);
+        await this.save();
+        return;
+      case 'in': // 起點條目已顯示
+        if (s.phase !== 'play' || me.st !== 'play' || !me.ldAt || me.ldStep !== -1) return;
+        this.loaded(me, now);
+        await this.save();
+        return;
       case 'mv':
       case 'done':
       case 'quit': {
         if (s.phase !== 'play' || me.st !== 'play' || now < s.startAt) return;
+        if (me.ldAt) this.loaded(me, now);
         const r = this.append(me, m.at, m.add, now);
         if (r === 'gap') return; // 中間有遺漏，等客戶端收到最新狀態後補送
         const top = topOf(me);
@@ -423,9 +444,50 @@ export class Room extends DurableObject {
     if (s && s.phase === 'play') for (const p of s.players) if (p.st === 'chk' && !this.settling.has(p.pid)) this.settle(p);
   }
 
+  // 載入結束：扣除這段載入時間（最多 LOAD_MAX）
+  loaded(p, now) {
+    const a = Math.max(p.ldAt, this.s.startAt);
+    p.ld += Math.min(LOAD_MAX, Math.max(0, now - a));
+    p.ldAt = 0;
+  }
+
   end(p, st, now) {
+    if (p.ldAt) this.loaded(p, now);
+    if (p.wtAt) { p.wt += Math.max(0, now - p.wtAt); p.wtAt = 0; }
     p.st = st;
-    p.ms = now - this.s.startAt;
+    p.ms = Math.max(0, now - this.s.startAt - p.ld - p.wt);
+  }
+
+  // 這位玩家最後的用時至少是多少：同步等待中不會增加；載入中的這一步最多再扣 LOAD_MAX
+  floor(p, now) {
+    const base = this.s.startAt + p.ld + p.wt;
+    if (p.wtAt) return p.wtAt - base;
+    if (p.ldAt) { const a = Math.max(p.ldAt, this.s.startAt); return a - base + Math.max(0, now - a - LOAD_MAX); }
+    return now - base;
+  }
+
+  // floor(p) 何時達到 ms；同步等待中的玩家要等別人前進，回傳 0
+  when(p, ms) {
+    const base = this.s.startAt + p.ld + p.wt;
+    if (p.wtAt) return 0;
+    if (p.ldAt) { const a = Math.max(p.ldAt, this.s.startAt); return a + LOAD_MAX + Math.max(0, ms - (a - base)); }
+    return base + ms;
+  }
+
+  // 步數少者勝：步數多於其他進行中玩家的人須等候，等候的時間不計
+  relock(now) {
+    const s = this.s;
+    for (const p of s.players) {
+      const lock = s.phase === 'play' && s.mode === 'steps' && p.st === 'play' && s.players.some(q => q !== p && q.st === 'play' && stepsOf(q) < stepsOf(p));
+      if (lock && !p.wtAt) p.wtAt = now;
+      else if (!lock && p.wtAt) { p.wt += Math.max(0, now - p.wtAt); p.wtAt = 0; }
+    }
+  }
+
+  // 仍在進行的玩家中，最早可能無法勝過 ms 的時間；到時由 alarm 重新判定
+  wake(live, ms) {
+    const ts = live.map(p => this.when(p, ms)).filter(Boolean);
+    this.s.due = ts.length ? Math.min(...ts) + 50 : 0;
   }
 
   begin(now) {
@@ -434,26 +496,44 @@ export class Room extends DurableObject {
     s.round += 1;
     s.startAt = now + COUNTDOWN;
     s.winner = '';
-    for (const p of s.players) Object.assign(p, { ready: false, st: 'play', ms: 0, moves: [{ ...pg(s.start), ok: true }] });
+    s.due = 0;
+    // 起點條目的載入由開賽時起算（ldStep -1），客戶端顯示起點後送 in
+    for (const p of s.players) Object.assign(p, { ready: false, st: 'play', ms: 0, moves: [{ ...pg(s.start), ok: true }], ld: 0, ldAt: s.startAt, ldStep: -1, wt: 0, wtAt: 0 });
   }
 
   check(now) {
     const s = this.s, ps = s.players;
-    const live = ps.filter(p => p.st === 'play');
+    s.due = 0;
+    this.relock(now);
+    const playing = () => ps.filter(p => p.st === 'play');
     const chk = ps.filter(p => p.st === 'chk');
     const done = ps.filter(p => p.st === 'done');
-    if (s.mode === 'race') { // 搶先抵達：最先抵達者獲勝（驗證中的玩家若較早抵達，先等驗證結果）；其他人都放棄時，留下的玩家獲勝
+    const out = p => { this.end(p, 'out', now); this.relock(now); };
+    if (s.mode === 'race') { // 搶先抵達：用時最短者獲勝（驗證中的玩家若用時較短，先等驗證結果）；其他人都放棄時，留下的玩家獲勝
+      const lead = [...done].sort((x, y) => x.ms - y.ms)[0];
+      if (lead) for (const p of playing()) if (this.floor(p, now) >= lead.ms) out(p);
       const first = [...done, ...chk].sort((x, y) => x.ms - y.ms)[0];
-      if (first) return first.st === 'done' ? this.over(first, now) : undefined;
+      if (first) {
+        if (first.st !== 'done') return;
+        if (playing().length) return this.wake(playing(), first.ms);
+        return this.over(first, now);
+      }
+      const live = playing();
       if (live.length === 1) return this.over(live[0], now);
       if (!live.length) return this.over(null, now);
       return;
     }
-    // 步數少者勝：已不可能少於最佳步數的玩家直接判定無法獲勝
-    const steps = p => stepsOf(p);
-    const res = p => ({ p, steps: steps(p), ms: p.ms });
+    // 步數少者勝：步數已不可能少於最佳成績，或同步數但用時已不可能更短的玩家，判定無法獲勝
+    const res = p => ({ p, steps: stepsOf(p), ms: p.ms });
     const best = done.map(res).sort(byResult)[0];
-    if (best) for (const p of live) if (steps(p) >= best.steps - 1) this.end(p, 'out', now);
+    if (best) {
+      for (const p of playing()) {
+        const n = stepsOf(p);
+        if (n >= best.steps || (n === best.steps - 1 && this.floor(p, now) >= best.ms)) out(p);
+      }
+      const tie = playing().filter(p => stepsOf(p) === best.steps - 1);
+      if (tie.length) this.wake(tie, best.ms);
+    }
     if (ps.some(p => p.st === 'play' || p.st === 'chk')) return;
     const fin = done.map(res).sort(byResult);
     this.over(fin.length >= 2 && !byResult(fin[0], fin[1]) ? null : fin[0] ? fin[0].p : null, now);
@@ -463,6 +543,7 @@ export class Room extends DurableObject {
     const s = this.s;
     s.phase = 'over';
     s.winner = winner ? winner.pid : '';
+    s.due = 0;
     for (const p of s.players) {
       if (p.st === 'play') this.end(p, 'lost', now);
       else if (p.st === 'chk') p.st = 'done'; // 已抵達但比獲勝者晚，不必再等驗證
@@ -498,7 +579,7 @@ export class Room extends DurableObject {
           uid: p.uid, me, name: p.name, host: p.pid === s.host, role: p.pid === s.ps ? 's' : p.pid === s.pt ? 't' : '',
           ready: p.ready, st: p.st, steps: stepsOf(p), ms: p.ms, online: this.online(p.pid), left: !!p.left,
           win: !!s.winner && s.winner === p.pid, cur: pg(topOf(p)), path: p.moves.map(m => (m.back ? '↩ ' : '') + m.disp),
-          ...(me && s.phase === 'play' ? { moves: p.moves.map(m => ({ ...pg(m), back: !!m.back })) } : {}),
+          ...(me && s.phase === 'play' ? { moves: p.moves.map(m => ({ ...pg(m), back: !!m.back })), pz: (p.ld || 0) + (p.wt || 0) } : {}),
         };
       }),
     };
@@ -515,21 +596,34 @@ export class Room extends DurableObject {
     if (!this.s) return;
     this.s.updated = Date.now();
     await this.ctx.storage.put('s', this.s);
-    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + IDLE);
+    const due = this.due(), cur = await this.ctx.storage.getAlarm();
+    if (!cur || (due && cur > due)) await this.ctx.storage.setAlarm(due || Date.now() + IDLE);
+  }
+
+  // 等候中的勝負判定時間（沒有時為 0）
+  due() {
+    const s = this.s;
+    return s && s.phase === 'play' && s.due ? s.due : 0;
   }
 
   async alarm() {
     const s = this.s;
     if (!s) { await this.ctx.storage.deleteAll(); return; }
+    const later = at => { const d = this.due(); return d && d < at ? Math.max(d, Date.now() + 50) : at; };
+    if (s.phase === 'play' && this.due() && Date.now() >= this.due() - 100) { // 等候中的勝負判定
+      this.check(Date.now());
+      await this.ctx.storage.put('s', s);
+      this.push();
+    }
     if (this.ctx.getWebSockets().length) {
       const before = s.host;
       this.fixHost();
       this.resumeChecks();
       if (s.host !== before) { await this.ctx.storage.put('s', s); this.push(); }
-      await this.ctx.storage.setAlarm(Date.now() + IDLE);
+      await this.ctx.storage.setAlarm(later(Date.now() + IDLE));
       return;
     }
-    if (Date.now() - s.updated < IDLE) { await this.ctx.storage.setAlarm(s.updated + IDLE + 1000); return; }
+    if (Date.now() - s.updated < IDLE) { await this.ctx.storage.setAlarm(later(s.updated + IDLE + 1000)); return; }
     await this.ctx.storage.deleteAll();
     this.s = null;
   }

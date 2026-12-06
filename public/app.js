@@ -169,7 +169,15 @@ const G={over:true,mode:'solo',id:0};
 const NET={ws:null,code:'',want:false,create:false,retry:0,tries:0,off:0,final:null,last:0};
 let R=null,PID='',NAME='';
 const sNow=()=>Date.now()+NET.off;
-const elapsed=()=>G.mode==='battle'?sNow()-G.startAt:G.acc+(G.run?performance.now()-G.t0:0);
+/* battle time leaves out page loads and, in 步數少者勝, waiting for the others (the room server keeps the official time
+   the same way: it times each load from the ld message to the step's mv, and the waiting from everyone's steps) */
+const held=()=>G.pzAt?Math.max(0,sNow()-Math.max(G.pzAt,G.startAt)):0;
+const hold=(why,on)=>{
+  if(G.mode!=='battle')return;
+  const h=G.hold||(G.hold={}),was=!!(h.load||h.lock);h[why]=!!on;const is=!!(h.load||h.lock);
+  if(!was&&is)G.pzAt=sNow();else if(was&&!is){G.pz+=held();G.pzAt=0}
+};
+const elapsed=()=>G.mode==='battle'?Math.max(0,sNow()-G.startAt-G.pz-held()):G.acc+(G.run?performance.now()-G.t0:0);
 const resume=()=>{if(!G.over&&!G.run){G.t0=performance.now();G.run=true}};
 const pause=()=>{if(G.run){G.acc+=performance.now()-G.t0;G.run=false}};
 setInterval(()=>{if(!G.over&&(G.run||G.mode==='battle'))$('p-time').textContent=fmt(elapsed())},250);
@@ -307,7 +315,8 @@ async function go(title,o={}){
   if(G.over||G.loading)return false;
   if(!o.first&&lockstep()){toast('同步進行中，請等候 '+names(behind())+' 完成第 '+G.steps+' 步。');return false}
   const gid=G.id;
-  G.loading=true;pause();$('load').classList.add('on');$('a-body').classList.add('dim');
+  G.loading=true;pause();hold('load',true);if(G.mode==='battle'&&!o.first)send({t:'ld'});
+  $('load').classList.add('on');$('a-body').classList.add('dim');
   const paper=$('a-body').parentNode;paper.classList.remove('in','inb','in0');
   if(!o.first)paper.classList.add('out');
   $('going-t').textContent=(o.back?'正在返回':'正在前往')+'「'+(o.label||title)+'」';
@@ -321,6 +330,7 @@ async function go(title,o={}){
     const pg=info(p),cur=G.hist[G.hist.length-1];
     if(!o.first&&!o.back&&cur&&pg.id===cur.id){toast('此連結指向目前的頁面。');return true}
     render(p.text);$('a-title').textContent=pg.disp;
+    if(o.first&&G.mode==='battle'&&!o.resume)send({t:'in'});
     paper.classList.remove('out');void paper.offsetWidth;paper.classList.add(o.first?'in0':o.back?'inb':'in');
     G.fresh=!o.first;
     if(!o.first)G.steps++;
@@ -333,7 +343,7 @@ async function go(title,o={}){
     updateLock();
     return true;
   }catch(e){if(G.id===gid)toast('載入失敗：'+e.message);return false}
-  finally{if(G.id===gid){G.loading=false;$('going').hidden=true;$('a-body').parentNode.classList.remove('out');$('load').classList.remove('on');$('a-body').classList.remove('dim');resume();updateLock()}}
+  finally{if(G.id===gid){G.loading=false;$('going').hidden=true;$('a-body').parentNode.classList.remove('out');$('load').classList.remove('on');$('a-body').classList.remove('dim');resume();hold('load',false);updateLock()}}
 }
 function drawStrip(){
   const n=G.path.length;
@@ -480,7 +490,7 @@ function onState(m){
       drawOpp();drawBattle();
     }
   }else{
-    if(G.mode==='battle'&&G.rk===rk(m)&&!G.over){G.over=true;pause();$('p-time').textContent=fmt(I.ms)}
+    if(G.mode==='battle'&&G.rk===rk(m)){if(!G.over){G.over=true;pause()}$('p-time').textContent=fmt(I.ms)} // the official time
     $('cd').hidden=true;
     if(view==='setup')show('lobby');
     drawOpp();drawBattle();record(m);
@@ -489,7 +499,7 @@ function onState(m){
 function startBattle(m,I){
   const id=++seq;
   const resumed=I.steps>0||sNow()>m.startAt+3000;
-  Object.assign(G,{id,mode:'battle',rk:rk(m),s:m.start,t:m.target,rules:m.rules,startAt:m.startAt,q:[m.start.disp,m.target.disp],path:[],hist:[],steps:I.steps,acc:0,run:false,over:false,won:false,loading:false,rec:null});
+  Object.assign(G,{id,mode:'battle',rk:rk(m),s:m.start,t:m.target,rules:m.rules,startAt:m.startAt,q:[m.start.disp,m.target.disp],path:[],hist:[],steps:I.steps,acc:0,run:false,over:false,won:false,loading:false,rec:null,pz:resumed?I.pz||0:0,pzAt:0,hold:{}});
   NET.final=null;
   // a reload mid-round picks up the route the server recorded, including the back stack
   let cur=m.start;
@@ -524,6 +534,7 @@ const lockstep=()=>behind().length>0;
 const dropBtn=(p,cls)=>'<button type="button" class="'+cls+'" data-drop="'+esc(p.uid)+'">'+esc(p.name)+' 已離線，判定棄權</button>';
 function updateLock(){
   const w=G.over?[]:behind(),on=w.length>0;
+  hold('lock',on);
   $('lock').hidden=!on;$('a-body').classList.toggle('wait2',on);
   if(on)$('lock').innerHTML='<span>您已完成第 '+G.steps+' 步，請等候 '+esc(names(w))+' 完成第 '+G.steps+' 步。</span>'+w.filter(p=>!p.online).map(p=>dropBtn(p,'wb')).join('');
 }
@@ -620,7 +631,7 @@ function drawLobby(){
   }
   const mode=m?m.mode:'steps';
   document.querySelectorAll('#l-mode button').forEach(b=>{b.setAttribute('aria-checked',String(b.dataset.m===mode));b.disabled=!lob||!m||!host});
-  $('l-mdesc').textContent=mode==='race'?'搶先抵達：各玩家自行進行，最先抵達終點者獲勝。':'步數少者勝：同步進行，完成一步後須待所有玩家完成同一步，方可進行下一步。最先抵達終點者獲勝；於同一步抵達時，以用時較短者為勝。';
+  $('l-mdesc').textContent=mode==='race'?'搶先抵達：各玩家自行進行，用時最短者獲勝。用時不計入條目載入的時間。':'步數少者勝：同步進行，完成一步後須待所有玩家完成同一步，方可進行下一步。最先抵達終點者獲勝；於同一步抵達時，以用時較短者為勝。用時不計入條目載入及等候其他玩家的時間。';
   if(m&&!host)$('l-mdesc').textContent+='勝負方式與規則由房主設定。';
   $('l-back').checked=!!(m&&m.rules.noBack);$('l-find').checked=!m||m.rules.noFind;
   for(const id of ['l-back','l-find'])$(id).disabled=!lob||!m||!host;
