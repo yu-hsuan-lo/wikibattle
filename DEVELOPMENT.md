@@ -2,12 +2,12 @@
 
 [維基百科對戰](README.md)的開發、部署和維護說明。網站介紹見 [README](README.md)。
 
-網址：https://<網域>
+網址：https://wikibattle.yu-hsuan-lo.workers.dev
 
 ## 技術概要
 
 - **前端**：單一 HTML 加上原生 JavaScript，不用框架，也不需要建置步驟。條目內容由瀏覽器直接向 zh.wikipedia.org API 取得。
-- **後端**：整個網站是一個 Cloudflare Worker `wikibattle`，綁在自己的網域上。網頁由 Worker 的靜態檔案（Static Assets）直接提供；`/api/room/<代碼>` 的 WebSocket 交給同一個 Worker 裡的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
+- **後端**：整個網站是一個 Cloudflare Worker `wikibattle`，用 workers.dev 的網址。網頁由 Worker 的靜態檔案（Static Assets）直接提供；`/api/room/<代碼>` 的 WebSocket 交給同一個 Worker 裡的 Durable Object，每個房間一個實例，使用 WebSocket Hibernation 與 SQLite storage。
 - **安全性**：嚴格的 Content Security Policy（不允許 inline script）、訊息與聊天頻率限制、伺服器端路線驗證、玩家身分代碼不外流。
 
 ## 專案結構
@@ -16,7 +16,7 @@
 public/          網頁：index.html、app.js、theme.js（淺色／深色）、_headers（安全標頭）、預覽圖
 src/worker.js    Worker 入口：/api/room/<代碼> 交給房間，其餘都是 public/ 的靜態檔案
 src/room.js      房間（Durable Object）
-wrangler.jsonc   Worker 設定：網域、靜態檔案、Durable Object，以及測試用的 env dev
+wrangler.jsonc   Worker 設定：網址、靜態檔案、Durable Object，以及測試用的 env dev
 deploy.sh        部署腳本：蓋版本號後部署（dev 為測試版，main 為正式版）
 docs/images/     README 的截圖（淺色、深色各一張，README 用 <picture> 依 GitHub 主題顯示）
 DEVELOPMENT.md   本文件
@@ -30,8 +30,8 @@ DEVELOPMENT.md   本文件
 | 安全標頭 | `public/_headers` | CSP（只允許本站的 app.js 執行，不允許 inline script；條目內容只能從維基百科／維基媒體載入）、禁止被其他網站以 iframe 嵌入等。新增外部資源時要記得一併放行。 |
 | Worker 入口 | `src/worker.js` | 只有 `/api/*` 會先經過這裡（`run_worker_first`），其餘請求直接由靜態檔案回應。`/api/room/<代碼>` 檢查代碼格式、必須是 WebSocket，而且 `Origin` 要和網站同源（其他網站的網頁不能代替訪客加入房間），再交給該房間的 Durable Object。 |
 | 房間 | `src/room.js` | Durable Object `Room`，一個房間一個實例，使用 SQLite storage。 |
-| 網址 | `wrangler.jsonc` | 只用自己的網域（`routes` 的 `custom_domain`）。`workers_dev` 和 `preview_urls` 都關閉，所以沒有 `*.workers.dev` 網址，舊版本也沒有自己的網址。 |
-| 測試版 | `wrangler.jsonc` 的 `env.dev` | Worker `wikibattle-dev`，網址是 `dev.<網域>`。房間是另一組 Durable Object，測試不會影響正式房間。測完用 `./deploy.sh dev-remove` 刪掉。 |
+| 網址 | `wrangler.jsonc` | `workers_dev` 開啟，網址是 `wikibattle.yu-hsuan-lo.workers.dev`（Worker 名稱加上帳號的 workers.dev 子網域 `yu-hsuan-lo`，同帳號的 CS2 Pick'Em 在 `cs2.yu-hsuan-lo.workers.dev`）。`preview_urls` 關閉，舊版本沒有自己的網址。 |
+| 測試版 | `wrangler.jsonc` 的 `env.dev` | Worker `wikibattle-dev`，網址是 `wikibattle-dev.yu-hsuan-lo.workers.dev`。房間是另一組 Durable Object，測試不會影響正式房間。測完用 `./deploy.sh dev-remove` 刪掉。 |
 
 ## 對戰規則（程式裡的實作）
 
@@ -85,7 +85,7 @@ DEVELOPMENT.md   本文件
 # 本機測試：http://localhost:8787，房間也在本機執行
 npx wrangler dev --env=""
 
-# 1. 測試版：部署到 dev.<網域>，測完刪掉
+# 1. 測試版：部署到 wikibattle-dev.yu-hsuan-lo.workers.dev，測完刪掉
 ./deploy.sh dev
 ./deploy.sh dev-remove
 
@@ -102,10 +102,9 @@ git add -A && git commit -m "..."
 
 需要 Cloudflare 帳號，以及已登入的 [wrangler](https://developers.cloudflare.com/workers/wrangler/)（`npx wrangler login`）。
 
-網域要先加進同一個 Cloudflare 帳號。把以下位置的 `<網域>` 換成自己的網域，再執行 `./deploy.sh main`：
+網址會是 `wikibattle.<你的 workers.dev 子網域>.workers.dev`。請把以下位置的 `wikibattle.yu-hsuan-lo.workers.dev` 換成自己的網址，再執行 `./deploy.sh main`：
 
-- `wrangler.jsonc` 的 `routes`（正式版與 `env.dev`）
-- `public/_headers` 的 `connect-src`
+- `public/_headers` 的 `connect-src`（正式版與測試版）
 - `public/index.html` 的 `og:*` 網址
 - `public/app.js` 在本機檔案開啟時的提示文字
 - `src/room.js` 向維基百科送出的 User-Agent

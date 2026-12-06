@@ -2,7 +2,7 @@
 
 從一個維基百科條目出發，只能點選內文中的連結，比誰先抵達終點條目。支援 2–8 人即時對戰，也可以自己出題練習。
 
-**立即遊玩：<https://wikibattle.pages.dev>**
+**立即遊玩：<https://wikibattle.yu-hsuan-lo.workers.dev>**
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/battle-dark.jpg"><img src="docs/images/battle-light.jpg" alt="對戰畫面：上方為終點、步數、時間與對手進度，下方為目前所在的條目"></picture>
 

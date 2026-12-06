@@ -1,8 +1,8 @@
 #!/bin/sh
 # Deploy the site: one Worker serving the page (public/) and the battle rooms (src/). Usage:
-#   ./deploy.sh dev          test copy, Worker wikibattle-dev on the dev. subdomain; its rooms are separate from production
-#   ./deploy.sh main         production, Worker wikibattle
-#   ./deploy.sh dev-remove   delete the test copy (and its dev. address) when testing is done
+#   ./deploy.sh dev          test copy, Worker wikibattle-dev at wikibattle-dev.yu-hsuan-lo.workers.dev; its rooms are separate from production
+#   ./deploy.sh main         production, Worker wikibattle at wikibattle.yu-hsuan-lo.workers.dev
+#   ./deploy.sh dev-remove   delete the test copy (and its address) when testing is done
 # public/ is copied to .build/ and a build number is stamped there (BUILD in app.js and version.txt), so open tabs
 # running an older build reload themselves (see checkBuild in app.js) while the source stays untouched.
 # Production requires a clean git tree; the version is tagged with the commit, so `wrangler versions list` shows

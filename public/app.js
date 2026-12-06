@@ -393,7 +393,7 @@ const racers=()=>R?R.players.filter(p=>!p.me&&p.st!=='idle'):[];
 const rk=m=>m.code+'#'+m.round+'#'+m.startAt;
 const newCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';return [...crypto.getRandomValues(new Uint32Array(6))].map(x=>A[x%A.length]).join('')};
 function enterRoom(code,create){
-  if(!/^https?:$/.test(location.protocol)){bmsg('即時對戰須於 wikibattle.pages.dev 上進行。',true);return}
+  if(!/^https?:$/.test(location.protocol)){bmsg('即時對戰須於 wikibattle.yu-hsuan-lo.workers.dev 上進行。',true);return}
   code=String(code||'').trim().toUpperCase();
   if(!/^[A-Z0-9]{4,8}$/.test(code)){bmsg('房間代碼由 4 至 8 個英文字母或數字組成，請確認後重新輸入。',true);$('in-code').focus();return}
   const n=$('in-name').value.trim().slice(0,16);

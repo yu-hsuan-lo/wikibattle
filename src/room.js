@@ -21,7 +21,7 @@ const MAX_MOVES = 300;
 const RATE = 8, BURST = 30; // 每個連線每秒 RATE 則訊息，最多累積 BURST 則
 const CHAT_RATE = 0.7, CHAT_BURST = 5, CHAT_KEEP = 40; // 聊天另有較嚴的頻率限制；房間保留最近 CHAT_KEEP 則
 const WIKI = 'https://zh.wikipedia.org/w/api.php';
-const UA = 'WikiBattle/1.0 (https://wikibattle.pages.dev/)';
+const UA = 'WikiBattle/1.0 (https://wikibattle.yu-hsuan-lo.workers.dev/)';
 const NS = /^(File|Image|Media|Category|Template|Wikipedia|WP|Help|Portal|Special|Talk|User|Module|Draft|MediaWiki|WikiProject|TimedText|Gadget|Topic|Book|Event|.+ talk|檔案|文件|圖像|图像|分類|分类|模板|樣板|幫助|帮助|主題|主题|特殊|使用者|用户|維基百科|维基百科|草稿|模組|模块|討論|讨论)\s*:/i;
 
 // 控制字元、零寬字元與雙向文字控制字元一律去除，避免名稱偽裝或版面錯亂

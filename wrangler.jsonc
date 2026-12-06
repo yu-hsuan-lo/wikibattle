@@ -8,13 +8,13 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  // 只用自己的網域：不開 *.workers.dev，也不開各版本的預覽網址
-  "workers_dev": false,
+  // 網址是 wikibattle.yu-hsuan-lo.workers.dev（帳號的 workers.dev 子網域是 yu-hsuan-lo）；不開各版本的預覽網址，舊版本不會留下可用的網址
+  "workers_dev": true,
   "preview_urls": false,
   "env": {
     "dev": {
-      "name": "wikibattle-dev",
-      "workers_dev": false,
+      "name": "wikibattle-dev", // wikibattle-dev.yu-hsuan-lo.workers.dev
+      "workers_dev": true,
       "preview_urls": false,
       "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] }
     }

@@ -1,7 +1,7 @@
-# 安全標頭（Cloudflare Pages 會套用到所有靜態檔案）
+# 安全標頭（Cloudflare 會套用到所有靜態檔案；Worker 自己回應的 /api/* 不適用）
 # CSP：只允許本站的 app.js 執行（不允許 inline script），條目內容只從維基百科／維基媒體載入
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://upload.wikimedia.org https://wikimedia.org https://*.wikimedia.org https://*.wikipedia.org; media-src https://upload.wikimedia.org; connect-src 'self' https://zh.wikipedia.org wss://wikibattle.pages.dev wss://*.wikibattle.pages.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://upload.wikimedia.org https://wikimedia.org https://*.wikimedia.org https://*.wikipedia.org; media-src https://upload.wikimedia.org; connect-src 'self' https://zh.wikipedia.org wss://wikibattle.yu-hsuan-lo.workers.dev wss://wikibattle-dev.yu-hsuan-lo.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
